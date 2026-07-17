@@ -1,0 +1,188 @@
+.spreadsheetWrapper {
+  background: var(--bg2);
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.02);
+  margin-top: 12px;
+  max-width: 100%;
+}
+
+.tableScroll {
+  overflow-x: auto;
+  max-width: 100%;
+  position: relative;
+}
+
+.spreadsheetTable {
+  border-collapse: collapse;
+  width: 100%;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 13px;
+  background: var(--bg2);
+}
+
+.th {
+  background-color: #f8fafc;
+  border-bottom: 2px solid #e2e8f0;
+  border-right: 1px solid #e2e8f0;
+  color: #475569;
+  font-weight: 600;
+  padding: 10px 14px;
+  text-align: left;
+  user-select: none;
+  font-size: 12px;
+  text-transform: capitalize;
+}
+
+.td {
+  padding: 0;
+  border-bottom: 1px solid #e2e8f0;
+  border-right: 1px solid #e2e8f0;
+  height: 80px;
+  position: relative;
+  transition: background-color 0.15s ease;
+  vertical-align: middle;
+}
+
+/* Specific column widths and flexible behavior */
+.colStatus { width: 145px; min-width: 145px; }
+.colDate { width: 135px; min-width: 135px; }
+.colDay { width: 95px; min-width: 95px; }
+.colHost { width: 100px; min-width: 100px; }
+.colName { min-width: 200px; }
+.colPlace { width: 130px; min-width: 130px; }
+.colCompany { min-width: 160px; }
+.colPlatform { width: 110px; min-width: 110px; }
+.colType { width: 105px; min-width: 105px; }
+.colEventType { width: 120px; min-width: 120px; }
+.colLuma { width: 85px; min-width: 85px; }
+.colKpi { min-width: 160px; }
+.colCollab { min-width: 160px; }
+.colTiming { min-width: 130px; }
+
+.clickableName {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: normal;
+  padding: 8px 12px;
+  line-height: 1.4;
+}
+
+.row:hover {
+  background-color: #f8fafc;
+}
+
+.readOnly {
+  background-color: #f8fafc;
+  color: #64748b;
+  font-weight: 500;
+  padding: 8px 12px;
+  cursor: not-allowed;
+  font-size: 13px;
+  text-align: left;
+  box-sizing: border-box;
+  vertical-align: middle;
+}
+
+.inputText,
+.inputDate {
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: transparent;
+  padding: 8px 12px;
+  font-family: inherit;
+  font-size: 13px;
+  color: #1e293b;
+  outline: none;
+  box-sizing: border-box;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.textareaText {
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: transparent;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 13px;
+  color: #1e293b;
+  outline: none;
+  box-sizing: border-box;
+  resize: none;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow: hidden;
+  line-height: 1.4;
+  vertical-align: middle;
+}
+
+.inputText:focus,
+.inputDate:focus,
+.textareaText:focus {
+  background-color: #ffffff;
+  box-shadow: inset 0 0 0 2px #3b82f6;
+  border-radius: 2px;
+}
+
+.select {
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: transparent;
+  padding: 8px 12px;
+  font-family: inherit;
+  font-size: 13px;
+  color: #1e293b;
+  outline: none;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.select:focus {
+  background-color: #ffffff;
+  box-shadow: inset 0 0 0 2px #3b82f6;
+  border-radius: 2px;
+}
+
+/* Phase status tags */
+.status-p1 {
+  background-color: #f1f5f9;
+  color: #475569;
+}
+.status-p2 {
+  background-color: #e0f2fe;
+  color: #0369a1;
+}
+.status-p3 {
+  background-color: #dcfce7;
+  color: #15803d;
+}
+.status-p4 {
+  background-color: #fef9c3;
+  color: #a16207;
+}
+.status-p5 {
+  background-color: #f3e8ff;
+  color: #7e22ce;
+}
+.status-completed {
+  background-color: #ecfdf5;
+  color: #047857;
+  font-weight: bold;
+}
+
+.emptyRow {
+  text-align: center;
+  padding: 32px;
+  color: #64748b;
+  font-size: 14px;
+}

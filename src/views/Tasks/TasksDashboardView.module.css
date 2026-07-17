@@ -1,0 +1,238 @@
+.page {
+  padding: 8px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: calc(100vh - 64px);
+}
+
+.dashboardFilters {
+  margin-bottom: 2px;
+}
+
+.dashboardFiltersRow {
+  gap: 8px;
+}
+
+.dashboardFiltersRight {
+  gap: 6px;
+}
+
+.dashboardDate {
+  font-size: 17px;
+  line-height: 1.1;
+}
+
+.loading {
+  padding: 48px;
+  text-align: center;
+  color: var(--text3);
+  font-size: 13px;
+}
+
+.todayDate {
+  font-family: 'Instrument Serif', serif;
+  font-size: 20px;
+  font-weight: 400;
+  color: var(--text);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.dateInput {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--bg2);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.dateInput:focus {
+  outline: none;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px var(--blue-bg);
+}
+
+.statsStrip {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 14px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  overflow-x: auto;
+}
+
+.statGroup {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  padding-left: 14px;
+  border-left: 1px solid var(--border);
+}
+
+.statGroupLabel {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text3);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.statGroupPills {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.statTotal {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 4px 14px 4px 4px;
+  flex-shrink: 0;
+  min-width: 56px;
+  border-right: 1px solid var(--border);
+}
+
+.statTotalLabel {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text3);
+  letter-spacing: 0.05em;
+}
+
+.statTotalVal {
+  font-family: 'Instrument Serif', serif;
+  font-size: 28px;
+  font-weight: 400;
+  color: var(--text);
+  line-height: 1.1;
+  margin-top: 2px;
+}
+
+.statPill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  min-width: 0;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.statPillLabel {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+  white-space: nowrap;
+}
+
+.statPillVal {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--stat-accent, var(--text));
+  margin-left: auto;
+}
+
+.sections {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+  padding-bottom: 16px;
+}
+
+@media (max-width: 1100px) {
+  .sections {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Same column shell as Tasks kanban; only grid height differs */
+.dueColumn {
+  min-height: 200px;
+  max-height: calc(100vh - 280px);
+  height: auto;
+}
+
+.upcomingToggle {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg2);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text2);
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.upcomingToggle:hover {
+  border-color: var(--teal-br);
+  color: var(--teal);
+  background: var(--teal-bg);
+}
+
+.empty {
+  margin: 0;
+  grid-column: 1 / -1;
+  padding: 32px 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text3);
+  background: var(--bg2);
+  border: 1px dashed var(--border);
+  border-radius: var(--r-md);
+}
+
+.initiativeFilterBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  border: 1px solid color-mix(in srgb, var(--purple) 35%, var(--border));
+  background: color-mix(in srgb, var(--purple-bg, #f3e8ff) 55%, var(--bg2));
+  font-size: 12px;
+  color: var(--text2);
+}
+
+.initiativeFilterClear {
+  flex-shrink: 0;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text2);
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.initiativeFilterClear:hover {
+  border-color: var(--purple);
+  color: var(--purple);
+}

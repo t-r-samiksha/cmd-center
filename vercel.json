@@ -1,0 +1,12 @@
+{
+  "crons": [
+    {
+      "path": "/api/tasks/send-digest",
+      "schedule": "30 3 * * *"
+    },
+    {
+      "path": "/api/integrations/luma/sync-cron",
+      "schedule": "30 18 * * *"
+    }
+  ]
+}

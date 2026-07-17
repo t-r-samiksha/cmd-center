@@ -1,0 +1,64 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ringWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ringSvg {
+  display: block;
+}
+
+.ringTrack {
+  stroke: var(--border);
+  opacity: 0.85;
+}
+
+.ringProgress {
+  transition: stroke-dashoffset 0.35s ease;
+}
+
+.score {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.score_green {
+  color: var(--green, #0e8a62);
+}
+
+.score_amber {
+  color: var(--amber, #b86e00);
+}
+
+.score_red {
+  color: var(--red, #dc2626);
+}
+
+.overdueTag {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--red-bg, #fef2f2);
+  color: var(--red, #dc2626);
+  border: 1px solid var(--red-br, #fecaca);
+}

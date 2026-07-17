@@ -1,0 +1,41 @@
+{
+  "name": "hidevs-crm-next",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "seed:marketing": "tsx scripts/seed-marketing.ts --input \"../marketing-seed - marketing-seed.csv.csv\" --year 2026 --months 1,2,3,4",
+    "seed:marketing:execute": "tsx scripts/seed-marketing.ts --input \"../marketing-seed - marketing-seed.csv.csv\" --year 2026 --months 1,2,3,4 --execute"
+  },
+  "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@google/generative-ai": "^0.24.1",
+    "@opentelemetry/api": "^1.9.1",
+    "@xyflow/react": "^12.11.0",
+    "chart.js": "^4.5.1",
+    "firebase": "^12.12.1",
+    "googleapis": "^172.0.0",
+    "mongodb": "^7.2.0",
+    "next": "16.2.4",
+    "node-cron": "^4.2.1",
+    "nodemailer": "^8.0.8",
+    "react": "19.2.4",
+    "react-chartjs-2": "^5.3.1",
+    "react-dom": "19.2.4"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.39",
+    "@types/node-cron": "^3.0.11",
+    "@types/nodemailer": "^8.0.0",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.2.4",
+    "firebase-admin": "^14.1.0",
+    "tsx": "^4.22.4",
+    "typescript": "5.9.3"
+  }
+}

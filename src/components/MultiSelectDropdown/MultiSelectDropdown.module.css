@@ -1,0 +1,133 @@
+.root {
+  position: relative;
+  width: 100%;
+}
+
+.trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1.5px solid var(--border);
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--bg2);
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+}
+
+.trigger:focus-visible {
+  outline: none;
+  border-color: var(--purple);
+}
+
+.triggerLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.placeholder {
+  color: var(--text3);
+}
+
+.chevron {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  transition: transform 0.15s ease;
+}
+
+.open .chevron {
+  transform: rotate(180deg);
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 200;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg2);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+}
+
+.option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.option:hover {
+  background: var(--bg3);
+}
+
+.optionSelected {
+  background: var(--purple-bg);
+  color: var(--purple);
+}
+
+.optionHighlighted:not(.optionSelected) {
+  background: var(--bg3);
+}
+
+.check {
+  width: 14px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--purple);
+}
+
+.disabled .trigger {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.compact .trigger {
+  max-width: 280px;
+}
+
+.modal .trigger {
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  background: #fdfdfd;
+}
+
+.modal .trigger:focus-visible {
+  box-shadow: 0 0 0 4px var(--purple-bg);
+}
+
+.modal .menu {
+  border-radius: 10px;
+}
+
+.default .trigger {
+  width: 100%;
+}

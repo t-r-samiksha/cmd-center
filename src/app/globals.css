@@ -1,0 +1,298 @@
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400..700;1,400..700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&display=swap');
+
+:root {
+  --bg: #F7F6F2;
+  --bg2: #FFFFFF;
+  --bg-card: #FFFFFF;
+  --bg3: #F0EEE8;
+  --bg4: #E8E6DE;
+  --text: #1A1916;
+  --text2: #5C5A52;
+  --text3: #9C9A90;
+  --border: #E2DFD6;
+  --border2: #C8C4B8;
+  --purple: #5B52C8;
+  --purple-l: #7B73DC;
+  --purple-bg: #EEECFB;
+  --purple-br: #C8C4F4;
+  --purple-grad: linear-gradient(135deg, #5B52C8 0%, #7B73DC 100%);
+  --teal: #0E8A62;
+  --teal-l: #12B07D;
+  --teal-bg: #E6F5EF;
+  --teal-br: #A8DCC8;
+  --teal-grad: linear-gradient(135deg, #0E8A62 0%, #12B07D 100%);
+  --green: var(--teal);
+  --green-l: var(--teal-l);
+  --green-bg: var(--teal-bg);
+  --green-br: var(--teal-br);
+  --surface: var(--bg2);
+  --amber: #B86E00;
+  --amber-bg: #FEF3E2;
+  --amber-br: #F5C97A;
+  --amber-grad: linear-gradient(135deg, #B86E00 0%, #F5C97A 100%);
+  --coral: #C24A24;
+  --coral-bg: #FDEEE8;
+  --coral-br: #F4B8A0;
+  --red: #C02B2B;
+  --red-bg: #FDEAEA;
+  --red-br: #F4AAAA;
+  --red-grad: linear-gradient(135deg, #C02B2B 0%, #E54D4D 100%);
+  --blue: #1A5FA8;
+  --blue-bg: #E8F1FB;
+  --blue-br: #A8C8F0;
+  --r: 16px;
+  --r-md: 12px;
+  --r-sm: 8px;
+  --sh-sm: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --sh-md: 0 4px 12px rgba(0, 0, 0, 0.08), 0 2px 4px rgba(0, 0, 0, 0.04);
+  --sh-lg: 0 12px 24px rgba(0, 0, 0, 0.12);
+  --topbar-bg: rgba(247, 246, 242, 0.95);
+  --glass-bg: rgba(255, 255, 255, 0.7);
+  --surface-muted: #f5f5f5;
+  --surface-subtle: #f8f8f8;
+  --surface-cream: #fdfcf9;
+  --ink: #1a1a1a;
+  --ink-secondary: #666;
+  --ink-muted: #999;
+  --card-border: rgba(0, 0, 0, 0.04);
+  --card-shadow: 0 4px 15px rgba(0, 0, 0, 0.02);
+  --task-dept-border-width: 2.5px;
+  --task-dept-border-mix: 72%;
+  /* Soft row-style washes (low saturation on white) */
+  --task-card-fill-base: var(--bg2);
+  --task-card-todo: color-mix(in srgb, #7ec8e8 22%, var(--task-card-fill-base));
+  --task-card-progress: color-mix(in srgb, #f0c878 20%, var(--task-card-fill-base));
+  --task-card-review: color-mix(in srgb, #b8aee8 20%, var(--task-card-fill-base));
+  --task-card-done: color-mix(in srgb, #8ed4b0 22%, var(--task-card-fill-base));
+  --task-card-skipped: color-mix(in srgb, var(--text3) 10%, var(--task-card-fill-base));
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --bg: #131210;
+  --bg2: #1C1B17;
+  --bg-card: #1C1B17;
+  --bg3: #25231E;
+  --bg4: #2E2C27;
+  --text: #F2F0EA;
+  --text2: #B5B2A8;
+  --text3: #7E7B72;
+  --border: #35322C;
+  --border2: #454138;
+  --purple: #9B93F0;
+  --purple-l: #B5AFF5;
+  --purple-bg: #2A2845;
+  --purple-br: #4A4578;
+  --purple-grad: linear-gradient(135deg, #6B63D4 0%, #8B84E8 100%);
+  --teal: #3DB88A;
+  --teal-l: #4FD4A4;
+  --teal-bg: #1A2E26;
+  --teal-br: #2D5C4A;
+  --teal-grad: linear-gradient(135deg, #1A6B4F 0%, #2A9B72 100%);
+  --green: var(--teal);
+  --green-l: var(--teal-l);
+  --green-bg: var(--teal-bg);
+  --green-br: var(--teal-br);
+  --surface: var(--bg2);
+  --amber: #E8A23A;
+  --amber-bg: #2E2418;
+  --amber-br: #5C4520;
+  --amber-grad: linear-gradient(135deg, #B86E00 0%, #D4943A 100%);
+  --coral: #E87A52;
+  --coral-bg: #2E1F1A;
+  --coral-br: #5C3D30;
+  --red: #F07070;
+  --red-bg: #2E1A1A;
+  --red-br: #5C3030;
+  --red-grad: linear-gradient(135deg, #A82828 0%, #D44D4D 100%);
+  --blue: #6BA8E8;
+  --blue-bg: #1A2635;
+  --blue-br: #2D4A6B;
+  --sh-sm: 0 1px 3px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.25);
+  --sh-md: 0 4px 12px rgba(0, 0, 0, 0.4), 0 2px 4px rgba(0, 0, 0, 0.25);
+  --sh-lg: 0 12px 24px rgba(0, 0, 0, 0.5);
+  --topbar-bg: rgba(19, 18, 16, 0.92);
+  --glass-bg: rgba(28, 27, 23, 0.75);
+  --surface-muted: #25231e;
+  --surface-subtle: #2a2823;
+  --surface-cream: #2e2c27;
+  --ink: #f2f0ea;
+  --ink-secondary: #b5b2a8;
+  --ink-muted: #7e7b72;
+  --card-border: rgba(255, 255, 255, 0.06);
+  --card-shadow: 0 4px 15px rgba(0, 0, 0, 0.25);
+  --task-dept-border-width: 2.5px;
+  --task-dept-border-mix: 50%;
+  /* Soft washes on dark card base — visible tint, not heavy fill */
+  --task-card-fill-base: var(--bg2);
+  --task-card-todo: color-mix(in srgb, var(--blue) 16%, var(--task-card-fill-base));
+  --task-card-progress: color-mix(in srgb, var(--amber) 15%, var(--task-card-fill-base));
+  --task-card-review: color-mix(in srgb, var(--purple) 15%, var(--task-card-fill-base));
+  --task-card-done: color-mix(in srgb, var(--teal) 16%, var(--task-card-fill-base));
+  --task-card-skipped: color-mix(in srgb, var(--text3) 10%, var(--task-card-fill-base));
+  color-scheme: dark;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  font-family: 'Instrument Sans', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow: hidden;
+}
+
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg3);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border2);
+  border-radius: 10px;
+}
+
+/* Base Utility Styles */
+.btn {
+  padding: 8px 16px;
+  border-radius: var(--r-sm);
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--border2);
+  font-size: 13px;
+  transition: all .2s cubic-bezier(0.4, 0, 0.2, 1);
+  font-family: 'Instrument Sans', sans-serif;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--bg2);
+  color: var(--text2);
+}
+
+.btn:hover {
+  background: var(--bg3);
+  color: var(--text);
+  transform: translateY(-1px);
+}
+
+.btn-primary {
+  background: var(--purple-grad);
+  color: #fff;
+  border: none;
+  box-shadow: 0 4px 12px rgba(91, 82, 200, 0.2);
+}
+
+.btn-primary:hover {
+  background: var(--purple-grad);
+  filter: brightness(1.1);
+  box-shadow: 0 6px 16px rgba(91, 82, 200, 0.3);
+}
+
+.dangerBtn {
+  background: var(--red-grad, #C02B2B) !important;
+  color: #fff !important;
+  box-shadow: 0 4px 12px rgba(192, 43, 43, 0.2) !important;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 100px;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid;
+  white-space: nowrap;
+  font-family: 'Instrument Sans', sans-serif;
+  letter-spacing: 0.02em;
+}
+
+.sp-done { background: var(--teal-bg); color: var(--teal); border-color: var(--teal-br); }
+.sp-partial { background: var(--amber-bg); color: var(--amber); border-color: var(--amber-br); }
+.sp-blocked { background: var(--red-bg); color: var(--red); border-color: var(--red-br); }
+
+.module-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  background: var(--purple-bg);
+  color: var(--purple);
+  border: 1px solid var(--purple-br);
+}
+
+.wt-pill {
+  font-size: 9px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid;
+  font-family: 'JetBrains Mono', monospace;
+  text-transform: uppercase;
+}
+
+.wt-ft { background: var(--blue-bg); color: var(--blue); border-color: var(--blue-br); }
+.wt-pt { background: var(--bg3); color: var(--text3); border-color: var(--border); }
+
+/* Layout classes */
+.main-layout {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  height: 100vh;
+  background: var(--bg);
+  transition: grid-template-columns 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.main-layout.sidebar-collapsed {
+  grid-template-columns: 72px 1fr;
+}
+
+.content-area {
+  overflow-y: auto;
+  padding: 0 20px 40px;
+  padding-bottom: 40px;
+}
+
+.glass-panel {
+  background: var(--glass-bg);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+}
+
+/* Dark-mode polish for common hardcoded light surfaces */
+[data-theme='dark'] input[type='month'],
+[data-theme='dark'] input[type='date'],
+[data-theme='dark'] input[type='time'],
+[data-theme='dark'] input[type='datetime-local'],
+[data-theme='dark'] input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='hidden']),
+[data-theme='dark'] textarea,
+[data-theme='dark'] select {
+  color-scheme: dark;
+  background-color: var(--bg2);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+[data-theme='dark'] input::placeholder,
+[data-theme='dark'] textarea::placeholder {
+  color: var(--text3);
+}
+
+[data-theme='dark'] option {
+  background-color: var(--bg2);
+  color: var(--text);
+}
+

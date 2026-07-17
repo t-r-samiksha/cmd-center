@@ -1,0 +1,198 @@
+/* Hover popover — anchored near event pill, portaled to body */
+.popoverLayer {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  pointer-events: none;
+}
+
+.popover {
+  position: fixed;
+  z-index: 1201;
+  width: 280px;
+  pointer-events: auto;
+  background: var(--bg2, #fff);
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: var(--r-md, 12px);
+  box-shadow: var(--sh-md, 0 12px 32px rgba(0, 0, 0, 0.12));
+  padding: 0;
+  overflow: hidden;
+}
+
+.popoverHeader {
+  padding: 10px 12px;
+  background: var(--purple-bg, #f5f3ff);
+  border-bottom: 1px solid var(--border, #e5e7eb);
+}
+
+.popoverTitle {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text3, #9ca3af);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 4px;
+}
+
+.popoverEventName {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text, #111827);
+  line-height: 1.3;
+}
+
+.popoverBody {
+  padding: 10px 12px 12px;
+}
+
+.detailRows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.detailRow {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 8px;
+  align-items: start;
+  font-size: 12px;
+}
+
+.detailLabel {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text3, #9ca3af);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding-top: 1px;
+}
+
+.detailValue {
+  color: var(--text, #374151);
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.detailLink {
+  color: var(--purple, #6366f1);
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.detailLink:hover {
+  text-decoration: underline;
+}
+
+.detailMuted {
+  color: var(--text3, #9ca3af);
+  font-weight: 500;
+}
+
+/* Day breakdown modal */
+.modalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.modalPanel {
+  width: 100%;
+  max-width: 480px;
+  max-height: min(85vh, 640px);
+  background: var(--bg2, #fff);
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: var(--r-lg, 16px);
+  box-shadow: var(--sh-md, 0 20px 48px rgba(0, 0, 0, 0.18));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.modalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--border, #e5e7eb);
+  flex-shrink: 0;
+}
+
+.modalDate {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text, #111827);
+  margin: 0;
+}
+
+.modalClose {
+  border: none;
+  background: var(--bg3, #f3f4f6);
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--text2, #6b7280);
+  flex-shrink: 0;
+}
+
+.modalClose:hover {
+  background: var(--border, #e5e7eb);
+  color: var(--text, #111827);
+}
+
+.modalScroll {
+  overflow-y: auto;
+  padding: 14px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.eventCard {
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: var(--r-md, 12px);
+  overflow: hidden;
+  background: var(--bg, #f9fafb);
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.eventCard:hover {
+  border-color: var(--purple-br, #c4b5fd);
+  box-shadow: var(--sh-sm, 0 6px 16px rgba(99, 102, 241, 0.1));
+}
+
+.eventCardInner {
+  display: flex;
+  gap: 0;
+}
+
+.eventAccent {
+  width: 4px;
+  flex-shrink: 0;
+}
+
+.eventCardBody {
+  flex: 1;
+  padding: 12px 14px;
+}
+
+.eventCardBody .popoverEventName {
+  margin-bottom: 8px;
+}
+
+.emptyMsg {
+  text-align: center;
+  padding: 28px 16px;
+  color: var(--text3, #9ca3af);
+  font-size: 14px;
+}

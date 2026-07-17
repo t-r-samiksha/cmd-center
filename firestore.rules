@@ -1,0 +1,77 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    match /events/{docId} {
+      allow read, write: if isSignedIn();
+    }
+
+    match /programs/{docId} {
+      allow read, write: if isSignedIn();
+    }
+
+    match /campaigns/{docId} {
+      allow read, write: if isSignedIn();
+    }
+
+    match /sales/{docId} {
+      allow read, write: if isSignedIn();
+    }
+
+    match /events_tasks/{docId} {
+      allow read, write: if isSignedIn();
+    }
+
+    match /programs_tasks/{docId} {
+      allow read, write: if isSignedIn();
+    }
+
+    match /campaigns_tasks/{docId} {
+      allow read, write: if isSignedIn();
+    }
+
+    match /sales_tasks/{docId} {
+      allow read, write: if isSignedIn();
+    }
+
+    match /settings/{docId} {
+      allow read, write: if isSignedIn();
+    }
+
+    match /settings/{docId}/audit_log/{entryId} {
+      allow read, write: if isSignedIn();
+    }
+
+    match /marketing_governance_requests/{docId} {
+      allow read, write: if isSignedIn();
+    }
+
+    match /tasks/{docId} {
+      allow read, write: if true; // Allowed for Telegram Webhook (Client SDK on server bypass)
+    }
+
+    match /telegram_otps/{docId} {
+      allow read, write: if true;
+    }
+
+    match /telegram_users/{docId} {
+      allow read, write: if true;
+    }
+
+    match /users/{docId} {
+      allow read, write: if isSignedIn();
+    }
+
+    match /whitelist/{docId} {
+      allow read, write: if isSignedIn();
+    }
+
+    match /deleted_items/{docId} {
+      allow read, write: if isSignedIn();
+    }
+  }
+}
