@@ -23,7 +23,6 @@ import TaskDashboardFilters, {
 import TaskCard from '@/components/Tasks/TaskCard';
 import TaskCategoryGroupCard from '@/components/Tasks/TaskCategoryGroupCard';
 import TaskDailyProgress from '@/components/Tasks/TaskDailyProgress';
-import OwnerInitiativesSection from '@/components/Tasks/OwnerInitiativesSection';
 import TaskDetailPanel from '@/components/Tasks/TaskDetailPanel';
 import TaskCreateModal from '@/components/Tasks/TaskCreateModal';
 import { TASKS_NEW_TASK_EVENT } from '@/components/Topbar/Topbar';
@@ -393,23 +392,12 @@ export default function TasksDashboardView() {
       <TaskDailyProgress
         allTasks={allTasks}
         userEmail={userEmail}
+        viewAsEmail={ownershipViewEmail}
         userDisplayName={userName}
         teamMembers={teamMembers}
         onTaskClick={openTask}
-        onSelectMember={(email) => {
-          assigneeTouched.current = true;
-          setInitiativeFilter(null);
-          setFilters((f) => ({ ...f, assignee: email }));
-        }}
         taskStats={taskStats}
-      />
-
-      <OwnerInitiativesSection
-        viewAsEmail={ownershipViewEmail}
-        loggedInEmail={userEmail}
         month={urlMonth}
-        teamMembers={teamMembers}
-        onTaskClick={openTask}
         selectedInitiativeFilter={initiativeFilter}
         onToggleInitiativeFilter={handleToggleInitiativeFilter}
       />

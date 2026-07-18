@@ -1,27 +1,24 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { CommandTask } from '@/types/task';
 import type { TeamMember } from '@/lib/useTeamRoster';
-import { memberDisplayName } from '@/lib/useTeamRoster';
+import { memberDisplayName, findMemberByToken } from '@/lib/useTeamRoster';
 import { useAvengersMode } from '@/lib/avengers-mode-context';
 import { formatAvengerDisplay } from '@/lib/avengersMode';
 import {
-  DAILY_POINTS_GOAL,
   getAssigneeMomentumEvents,
+  getAssigneeRankToday,
   getMomentumStreak,
   getTodayPointsLeaderboard,
+  normalizeMomentumStatus,
 } from '@/lib/taskMomentumStats';
-import { countEarnedBadges } from '@/lib/taskAchievements';
-import { getMotivationMessage } from '@/lib/taskMotivation';
 import { calendarToday } from '@/lib/taskDashboard';
-import MomentumActivityRow from './MomentumActivityRow';
+import { useOwnerInitiativeScope } from '@/lib/useOwnerInitiativeScope';
+import type { OwnerScopeItem } from '@/lib/ownerInitiativeScope';
+import { isSameInitiativeFilter, type InitiativeFilter } from '@/lib/initiativeFilter';
 import TaskMyDayDrawer, { type DrawerTab } from './TaskMyDayDrawer';
-import TeamHealthPanel from './TeamHealthPanel';
-import taskStyles from './Tasks.module.css';
 import styles from './TaskDailyProgress.module.css';
-
-const PREVIEW_EVENT_COUNT = 2;
 
 export interface TaskDashboardStatPill {
   id: string;
@@ -38,22 +35,55 @@ export interface TaskDashboardStats {
 
 interface TaskDailyProgressProps {
   allTasks: CommandTask[];
+  /** Logged-in user — drives the "You" leaderboard entry and the My Day drawer. */
   userEmail: string;
+  /** Selected/viewed employee (dropdown). Drives points, streak, activity, and initiative chips. */
+  viewAsEmail?: string;
   userDisplayName: string;
   teamMembers: TeamMember[];
   onTaskClick: (taskId: string) => void;
-  onSelectMember?: (email: string) => void;
   taskStats?: TaskDashboardStats;
+  /** Month (YYYY-MM) for the viewed employee's initiative scope. */
+  month: string;
+  /** Currently active initiative task-filter (highlights the matching chip). */
+  selectedInitiativeFilter: InitiativeFilter | null;
+  /** Toggle the initiative task-filter — same behavior as the old OwnerInitiativesSection cards. */
+  onToggleInitiativeFilter: (item: OwnerScopeItem) => void;
+}
+
+const LEADERBOARD_TOP = 3;
+
+/** Neutral fallback + health-derived accent for initiative chips. */
+const HEALTH_ACCENT: Record<string, string> = {
+  green: 'var(--green, #0e8a62)',
+  amber: 'var(--amber, #b86e00)',
+  red: 'var(--red, #dc2626)',
+};
+
+/** "Fri, 18 July" — compact form (the filter bar already shows the full date). */
+function compactDateLabel(): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'long',
+  }).format(new Date());
+}
+
+function avatarInitial(name: string): string {
+  return (name.trim()[0] || '?').toUpperCase();
 }
 
 export default function TaskDailyProgress({
   allTasks,
   userEmail,
+  viewAsEmail,
   userDisplayName,
   teamMembers,
   onTaskClick,
-  onSelectMember,
   taskStats,
+  month,
+  selectedInitiativeFilter,
+  onToggleInitiativeFilter,
 }: TaskDailyProgressProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<DrawerTab>('activity');
@@ -63,256 +93,335 @@ export default function TaskDailyProgress({
     setDrawerTab(tab);
     setDrawerOpen(true);
   };
+
   const today = calendarToday();
+  const loggedInEmail = userEmail.toLowerCase();
+  const viewedEmail = (viewAsEmail || userEmail).toLowerCase();
 
+  // Points / streak / activity follow the selected (viewed) employee.
   const myEvents = useMemo(
-    () => getAssigneeMomentumEvents(allTasks, userEmail, today),
-    [allTasks, userEmail, today]
+    () => getAssigneeMomentumEvents(allTasks, viewedEmail, today),
+    [allTasks, viewedEmail, today]
   );
-
   const myPoints = useMemo(
     () => myEvents.reduce((sum, e) => sum + e.points, 0),
     [myEvents]
   );
-
-  const goalReached = myPoints >= DAILY_POINTS_GOAL;
-  const goalProgress = Math.min(100, (myPoints / DAILY_POINTS_GOAL) * 100);
-
-  const progressMoves = useMemo(
-    () =>
-      myEvents.filter(
-        (e) =>
-          e.points > 0 &&
-          (e.status === 'progress' || e.status === 'review')
-      ).length,
-    [myEvents]
-  );
-
-  const completedMoves = useMemo(
-    () => myEvents.filter((e) => e.points > 0 && e.status === 'done').length,
-    [myEvents]
-  );
-
   const streak = useMemo(
-    () => getMomentumStreak(allTasks, userEmail, today),
-    [allTasks, userEmail, today]
+    () => getMomentumStreak(allTasks, viewedEmail, today),
+    [allTasks, viewedEmail, today]
   );
 
+  // Initiative chips (merged from OwnerInitiativesSection) — also follow the viewed employee.
+  const { items: initiativeItems } = useOwnerInitiativeScope(
+    viewedEmail,
+    teamMembers,
+    month
+  );
+
+  // The expanded chip is the one whose initiative matches the active task-filter, so
+  // expand/collapse stays in lockstep with the existing filter (click toggles both).
+  const expandedItem = useMemo(
+    () =>
+      initiativeItems.find((it) =>
+        isSameInitiativeFilter(selectedInitiativeFilter, it.initiativeKind, it.parentId)
+      ) || null,
+    [initiativeItems, selectedInitiativeFilter]
+  );
+  // Retain the last expanded item so its content stays visible during the collapse animation.
+  const [detailItem, setDetailItem] = useState<OwnerScopeItem | null>(null);
+  useEffect(() => {
+    if (expandedItem) setDetailItem(expandedItem);
+  }, [expandedItem]);
+
+  // Leaderboard is always global; "You" is always the logged-in user.
   const leaderboard = useMemo(
-    () => getTodayPointsLeaderboard(allTasks, today, 5),
+    () => getTodayPointsLeaderboard(allTasks, today, LEADERBOARD_TOP),
     [allTasks, today]
   );
+  const youRank = useMemo(
+    () => getAssigneeRankToday(allTasks, loggedInEmail, today),
+    [allTasks, loggedInEmail, today]
+  );
+  const youInTop = leaderboard.some((e) => e.email.toLowerCase() === loggedInEmail);
 
   const firstName = useMemo(() => {
+    const member = teamMembers.find((m) => m.email.toLowerCase() === loggedInEmail);
     const real = memberDisplayName(userEmail, teamMembers);
-    const member = teamMembers.find(
-      (m) => m.email.toLowerCase() === userEmail.toLowerCase()
-    );
     if (avengersEnabled && member?.avengerName) {
       return formatAvengerDisplay(real, member.avengerName, true);
     }
     const fromDisplay = userDisplayName.split(/\s+/)[0];
     if (fromDisplay && fromDisplay !== userEmail) return fromDisplay;
     return real.split(/\s+/)[0] || 'there';
-  }, [userDisplayName, userEmail, teamMembers, avengersEnabled]);
+  }, [userDisplayName, userEmail, loggedInEmail, teamMembers, avengersEnabled]);
 
-  const motivation = useMemo(
-    () =>
-      getMotivationMessage({
-        pointsToday: myPoints,
-        progressMoves,
-        completedToday: completedMoves,
-        streak,
-        firstName,
-        goalReached,
-      }),
-    [myPoints, progressMoves, completedMoves, streak, firstName, goalReached]
-  );
+  const renderLeaderRow = (
+    email: string,
+    points: number,
+    rank: number,
+    opts: { isYou?: boolean; highlight?: boolean } = {}
+  ) => {
+    const { isYou = false, highlight = false } = opts;
+    const member = teamMembers.find((m) => m.email.toLowerCase() === email.toLowerCase());
+    const realName = displayMemberName(email, teamMembers);
+    const name = isYou ? 'You' : realName;
+    const initial = isYou ? 'Y' : avatarInitial(realName);
+    return (
+      <li
+        key={isYou ? 'you' : email}
+        className={`${styles.lbItem} ${highlight ? styles.lbItemYou : ''}`}
+      >
+        <span className={styles.lbRank}>{rank}</span>
+        <span
+          className={styles.lbAvatar}
+          style={{
+            background: member?.avBg || 'var(--green-bg, #e6f5ef)',
+            color: member?.av || 'var(--green, #0e8a62)',
+          }}
+        >
+          {initial}
+        </span>
+        <span className={styles.lbName} title={name}>
+          {name}
+        </span>
+        <span className={styles.lbPoints}>{points} pts</span>
+      </li>
+    );
+  };
 
-  const previewEvents = useMemo(
-    () => myEvents.slice(-PREVIEW_EVENT_COUNT),
-    [myEvents]
-  );
+  // Build the expand panel data from in-scope tasks only (open tasks + health counts).
+  const buildInitiativeDetail = (item: OwnerScopeItem) => {
+    let todo = 0;
+    let progress = 0;
+    let review = 0;
+    const tokens: string[] = [];
+    const pushToken = (t?: string) => {
+      const v = (t || '').trim();
+      if (v) tokens.push(v);
+    };
+    for (const task of item.openTasks || []) {
+      const s = normalizeMomentumStatus(task.status || 'todo');
+      if (s === 'progress') progress += 1;
+      else if (s === 'review') review += 1;
+      else todo += 1;
+      (task.assignees || []).forEach(pushToken);
+      pushToken(task.owner);
+    }
+    const breakdown = [
+      { label: 'To Do', count: todo },
+      { label: 'In Progress', count: progress },
+      { label: 'In Review', count: review },
+      { label: 'Done', count: item.health.doneCount },
+    ].filter((b) => b.count > 0);
+    return { breakdown, done: item.health.doneCount, total: item.health.totalTasks, tokens };
+  };
 
-  const hiddenEventCount = Math.max(0, myEvents.length - previewEvents.length);
+  const resolveAssignee = (token: string) => {
+    const member =
+      findMemberByToken(token, teamMembers) ||
+      teamMembers.find((m) => m.email.toLowerCase() === token.toLowerCase());
+    const name = member ? displayMemberName(member.email, teamMembers) : token;
+    return {
+      key: member?.email || token.toLowerCase(),
+      initial: avatarInitial(name),
+      name,
+      av: member?.av,
+      avBg: member?.avBg,
+    };
+  };
 
-  const earnedBadgeCount = useMemo(
-    () => countEarnedBadges(allTasks, userEmail, today),
-    [allTasks, userEmail, today]
-  );
+  const renderDetailPanel = (item: OwnerScopeItem) => {
+    const accent = HEALTH_ACCENT[item.health.color] || 'var(--green, #0e8a62)';
+    const detail = buildInitiativeDetail(item);
+    const pct = detail.total > 0 ? Math.round((detail.done / detail.total) * 100) : 0;
+
+    const seen = new Set<string>();
+    const assignees: ReturnType<typeof resolveAssignee>[] = [];
+    for (const token of detail.tokens) {
+      const a = resolveAssignee(token);
+      if (seen.has(a.key)) continue;
+      seen.add(a.key);
+      assignees.push(a);
+    }
+    const shown = assignees.slice(0, 8);
+    const extra = assignees.length - shown.length;
+
+    return (
+      <div className={styles.detailPanel}>
+        <div className={styles.detailHeader}>
+          <span className={styles.detailName}>{item.label}</span>
+          <span className={styles.detailProgressText}>
+            {detail.done}/{detail.total} tasks done
+          </span>
+        </div>
+        <div className={styles.detailProgressTrack}>
+          <div
+            className={styles.detailProgressFill}
+            style={{ width: `${pct}%`, background: accent }}
+          />
+        </div>
+        <div className={styles.detailBottom}>
+          <div className={styles.detailBreakdown}>
+            {detail.breakdown.map((b, i) => (
+              <span key={b.label} className={styles.breakdownItem}>
+                {i > 0 ? <span className={styles.breakdownSep}>·</span> : null}
+                <span className={styles.breakdownLabel}>{b.label}</span>
+                <span className={styles.breakdownCount}>{b.count}</span>
+              </span>
+            ))}
+          </div>
+          {shown.length > 0 ? (
+            <div className={styles.detailAvatars} aria-label="Assignees">
+              {shown.map((a) => (
+                <span
+                  key={a.key}
+                  className={styles.detailAvatar}
+                  style={{
+                    background: a.avBg || 'var(--green-bg, #e6f5ef)',
+                    color: a.av || 'var(--green, #0e8a62)',
+                  }}
+                  title={a.name}
+                >
+                  {a.initial}
+                </span>
+              ))}
+              {extra > 0 ? (
+                <span className={`${styles.detailAvatar} ${styles.detailAvatarMore}`}>
+                  +{extra}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    );
+  };
 
   return (
     <>
       <section className={styles.panel} aria-label="Today's momentum">
-        <div className={styles.grid}>
-          <div className={styles.leftCol}>
-            <div className={styles.headerRow}>
-              <div className={styles.headerLeft}>
-                <div className={styles.titleRow}>
-                  <h2 className={styles.title}>Today&apos;s momentum</h2>
-                  <span className={styles.countBadge}>{myPoints} pts</span>
-                  <div className={styles.inlineGoal}>
-                    <span className={styles.goalLabel}>
-                      {myPoints}/{DAILY_POINTS_GOAL}
-                    </span>
-                    <span
-                      className={styles.goalTrack}
-                      role="progressbar"
-                      aria-valuenow={myPoints}
-                      aria-valuemin={0}
-                      aria-valuemax={DAILY_POINTS_GOAL}
-                      aria-label="Daily points goal"
-                    >
-                      <span
-                        className={`${styles.goalFill} ${goalReached ? styles.goalFillDone : ''}`}
-                        style={{ width: `${goalProgress}%` }}
-                      />
-                    </span>
-                  </div>
-                </div>
-                <p className={styles.motivation}>{motivation}</p>
-              </div>
+        <div className={styles.left}>
+          <div className={styles.rowPrimary}>
+            <time className={styles.date}>{compactDateLabel()}</time>
 
-              <div className={styles.headerActions}>
-                <div className={styles.headerBtnRow}>
-                  <button
-                    type="button"
-                    className={styles.badgeCountBtn}
-                    onClick={() => openDrawer('badges')}
-                    title="View badges"
-                    aria-label={`${earnedBadgeCount} badges achieved`}
-                  >
-                    <span aria-hidden>🏆</span>
-                    <span>{earnedBadgeCount}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.myDayBtn}
-                    onClick={() => openDrawer('activity')}
-                  >
-                    My day
-                  </button>
-                  {streak > 0 ? (
-                    <span
-                      className={styles.streakBadge}
-                      title="Consecutive days with momentum points"
-                    >
-                      {streak}d
-                    </span>
-                  ) : null}
-                </div>
-              </div>
-            </div>
+            <span className={styles.pointsPill}>{myPoints} pts</span>
 
-            <TeamHealthPanel
-              compact
-              allTasks={allTasks}
-              teamMembers={teamMembers}
-              onSelectMember={onSelectMember}
-            />
-
-            {taskStats ? (
-              <div className={styles.statsRow} aria-label="Task counts by status and priority">
-                <div className={styles.statTotalInline}>
-                  <span className={styles.statTotalInlineLabel}>Total</span>
-                  <span className={styles.statTotalInlineVal}>{taskStats.total}</span>
-                </div>
-
-                <div className={styles.statGroup}>
-                  <span className={styles.statGroupLabel}>Status</span>
-                  <div className={styles.statGroupPills}>
-                    {taskStats.statusPills.map((pill) => (
-                      <div
-                        key={pill.id}
-                        className={styles.statPill}
-                        style={{ ['--stat-accent' as string]: pill.accent }}
-                      >
-                        <span
-                          className={taskStyles.colDot}
-                          style={{ background: pill.accent }}
-                        />
-                        <span className={styles.statPillLabel}>{pill.label}</span>
-                        <span className={styles.statPillVal}>{pill.count}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className={styles.statGroup}>
-                  <span className={styles.statGroupLabel}>Priority</span>
-                  <div className={styles.statGroupPills}>
-                    {taskStats.priorityPills.map((pill) => (
-                      <div
-                        key={pill.id}
-                        className={styles.statPill}
-                        style={{ ['--stat-accent' as string]: pill.accent }}
-                      >
-                        <span
-                          className={taskStyles.colDot}
-                          style={{ background: pill.accent }}
-                        />
-                        <span className={styles.statPillLabel}>{pill.label}</span>
-                        <span className={styles.statPillVal}>{pill.count}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
+            {streak > 0 ? (
+              <span className={styles.streak} title="Consecutive days with momentum points">
+                🔥 {streak}-day streak
+              </span>
             ) : null}
 
-            {myEvents.length > 0 ? (
-              <div className={styles.sectionBlock}>
-                <h3 className={styles.sectionTitle}>Today&apos;s activity</h3>
-                <div className={styles.list}>
-                  {previewEvents.map((event) => (
-                    <MomentumActivityRow
-                      key={event.id}
-                      event={event}
-                      onClick={onTaskClick}
-                    />
-                  ))}
-                  {hiddenEventCount > 0 ? (
-                    <button
-                      type="button"
-                      className={styles.moreBtn}
-                      onClick={() => openDrawer('activity')}
-                    >
-                      +{hiddenEventCount} more in My day
-                    </button>
-                  ) : null}
-                </div>
-              </div>
+            <button
+              type="button"
+              className={styles.activityBtn}
+              onClick={() => openDrawer('activity')}
+            >
+              <span aria-hidden>📅</span>
+              Today&apos;s Activity
+              <span className={styles.activityCount}>{myEvents.length}</span>
+            </button>
+
+            {taskStats ? (
+              <>
+                <span className={styles.divider} aria-hidden />
+                <span className={styles.counterItem}>
+                  <span className={styles.counterVal}>{taskStats.total}</span>
+                  <span className={styles.counterLabel}>total</span>
+                </span>
+                {taskStats.statusPills.map((pill) => (
+                  <span key={pill.id} className={styles.counterItem}>
+                    <span className={styles.dot} style={{ background: pill.accent }} />
+                    <span className={styles.counterLabel}>{pill.label}</span>
+                    <span className={styles.counterVal}>{pill.count}</span>
+                  </span>
+                ))}
+              </>
             ) : null}
           </div>
 
-          <aside className={styles.leaderboard}>
-            <h3 className={styles.leaderboardTitle}>Team today</h3>
-            {leaderboard.length === 0 ? (
-              <p className={styles.leaderboardEmpty}>No points yet today</p>
-            ) : (
-              <ul className={styles.leaderboardList}>
-                {leaderboard.map((entry, i) => {
-                  const isYou = entry.email === userEmail;
-                  const name = displayMemberName(entry.email, teamMembers);
+          {/* Row 2: initiative chips — collapses entirely when the viewed user owns none. */}
+          {initiativeItems.length > 0 ? (
+            <div className={styles.initiativesBlock}>
+            <div className={styles.initiativesRow}>
+              <span className={styles.initiativesLabel}>Your initiatives</span>
+              <span className={styles.rowDivider} aria-hidden />
+              <div className={styles.chipsScroll} aria-label="Your initiatives">
+                {initiativeItems.map((item) => {
+                  const selected = isSameInitiativeFilter(
+                    selectedInitiativeFilter,
+                    item.initiativeKind,
+                    item.parentId
+                  );
+                  const accent = HEALTH_ACCENT[item.health.color] || 'var(--green, #0e8a62)';
+                  const overdue = item.health.overdueCount;
                   return (
-                    <li key={entry.email} className={styles.leaderboardItem}>
-                      <span className={styles.leaderboardRank}>{i + 1}</span>
-                      <span
-                        className={`${styles.leaderboardName} ${isYou ? styles.leaderboardNameYou : ''}`}
-                        title={isYou ? name : undefined}
-                      >
-                        {isYou ? 'You' : name}
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`${styles.chip} ${selected ? styles.chipSelected : ''}`}
+                      style={{ ['--chip-accent' as string]: accent }}
+                      onClick={() => onToggleInitiativeFilter(item)}
+                      title={`${item.label} · ${item.health.openCount} open${
+                        overdue > 0 ? ` · ${overdue} overdue` : ''
+                      }`}
+                    >
+                      <span className={styles.chipTop}>
+                        <span className={styles.chipName}>{item.label}</span>
+                        <span
+                          className={`${styles.chipCount} ${
+                            overdue > 0 ? styles.chipCountOverdue : ''
+                          }`}
+                        >
+                          {item.health.openCount}
+                        </span>
                       </span>
-                      <span className={styles.leaderboardCount}>
-                        {entry.points} pts
+                      <span className={styles.chipMeta}>
+                        {item.health.openCount} open
+                        {overdue > 0 ? ` · ${overdue} overdue` : ''}
                       </span>
-                    </li>
+                    </button>
                   );
                 })}
-              </ul>
-            )}
-          </aside>
+              </div>
+            </div>
+
+            <div
+              className={`${styles.detailWrap} ${expandedItem ? styles.detailOpen : ''}`}
+              aria-hidden={!expandedItem}
+            >
+              {detailItem ? renderDetailPanel(detailItem) : null}
+            </div>
+            </div>
+          ) : null}
         </div>
+
+        <aside className={styles.leaderboard} aria-label="Team leaderboard today">
+          <h3 className={styles.leaderboardTitle}>Team today</h3>
+          {leaderboard.length === 0 ? (
+            <p className={styles.leaderboardEmpty}>No points yet today</p>
+          ) : (
+            <ol className={styles.leaderboardList}>
+              {leaderboard.map((entry, i) =>
+                renderLeaderRow(entry.email, entry.points, i + 1, {
+                  highlight: entry.email.toLowerCase() === loggedInEmail,
+                })
+              )}
+              {!youInTop && youRank.rank > 0
+                ? [
+                    <li key="ellipsis" className={styles.lbEllipsis} aria-hidden>
+                      ⋯
+                    </li>,
+                    renderLeaderRow(loggedInEmail, youRank.points, youRank.rank, {
+                      isYou: true,
+                      highlight: true,
+                    }),
+                  ]
+                : null}
+            </ol>
+          )}
+        </aside>
       </section>
 
       <TaskMyDayDrawer

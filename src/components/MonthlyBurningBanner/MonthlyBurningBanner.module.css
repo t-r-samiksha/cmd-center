@@ -1,6 +1,6 @@
 .banner {
-  margin: 0 24px 12px;
-  padding: 10px 14px;
+  margin: 0 24px 8px;
+  padding: 6px 14px;
   border-radius: 12px;
   background: linear-gradient(
     135deg,
@@ -28,7 +28,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 6px;
+  margin-bottom: 3px;
 }
 
 .labelRow {
@@ -68,6 +68,7 @@
   display: flex;
   align-items: stretch;
   gap: 10px;
+  
   min-height: 0;
 }
 
@@ -299,4 +300,4 @@
   color: var(--amber);
   margin: 0;
   font-style: italic;
-}
+} 

@@ -47,6 +47,8 @@ export default function OwnerInitiativesSection({
   );
 
   if (loading) return null;
+  // Collapse entirely when empty — no large blank box on the dashboard.
+  if (items.length === 0) return null;
 
   const isSelf =
     viewAsEmail.toLowerCase() === loggedInEmail.toLowerCase();
