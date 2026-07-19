@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 import { useTasks } from '@/lib/useTasks';
 import { useMarketingTasks } from '@/lib/useMarketingTasks';
-import { useTeamRoster } from '@/lib/useTeamRoster';
+import { useTeamRoster, findMemberByToken, memberDisplayName } from '@/lib/useTeamRoster';
 import { isMarketingTaskId, isFullMarketingCommandTask } from '@/lib/marketingTasks';
 import {
   calendarToday,
@@ -23,6 +23,7 @@ import TaskDashboardFilters, {
 import TaskCard from '@/components/Tasks/TaskCard';
 import TaskCategoryGroupCard from '@/components/Tasks/TaskCategoryGroupCard';
 import TaskDailyProgress from '@/components/Tasks/TaskDailyProgress';
+import InitiativeHealthBadge from '@/components/InitiativeHealth/InitiativeHealthBadge';
 import TaskDetailPanel from '@/components/Tasks/TaskDetailPanel';
 import TaskCreateModal from '@/components/Tasks/TaskCreateModal';
 import { TASKS_NEW_TASK_EVENT } from '@/components/Topbar/Topbar';
@@ -75,6 +76,16 @@ const PRIORITY_ACCENTS: Record<TaskPriority, string> = {
   medium: 'var(--blue)',
   low: 'var(--text3)',
 };
+
+const HEALTH_ACCENT: Record<string, string> = {
+  green: 'var(--green, #0e8a62)',
+  amber: 'var(--amber, #b86e00)',
+  red: 'var(--red, #dc2626)',
+};
+
+function avatarInitial(name: string): string {
+  return (name.trim()[0] || '?').toUpperCase();
+}
 
 function countByStatus(
   tasks: CommandTask[],
@@ -158,6 +169,14 @@ export default function TasksDashboardView() {
   const [upcomingShowAll, setUpcomingShowAll] = useState(false);
   const [initiativeFilter, setInitiativeFilter] =
     useState<InitiativeFilter | null>(null);
+  // Full scope item for the expanded initiative — reported by TaskDailyProgress.
+  const [initiativeDetail, setInitiativeDetail] = useState<OwnerScopeItem | null>(null);
+  // Retain the last item so it stays rendered while the panel animates closed.
+  const [initiativeDetailRetain, setInitiativeDetailRetain] =
+    useState<OwnerScopeItem | null>(null);
+  useEffect(() => {
+    if (initiativeDetail) setInitiativeDetailRetain(initiativeDetail);
+  }, [initiativeDetail]);
 
   const [filters, setFilters] = useState(() => ({
     assignee: userEmail || 'all',
@@ -362,7 +381,113 @@ export default function TasksDashboardView() {
     upcoming: tasksByDueSection.upcoming,
   };
 
-  const hasDueSectionTasks = DUE_SECTIONS.some((s) => sectionTasks[s.id].length > 0);
+  const renderInitiativeDetail = (item: OwnerScopeItem) => {
+    const accent = HEALTH_ACCENT[item.health.color] || 'var(--green, #0e8a62)';
+    const { openCount, doneCount, totalTasks } = item.health;
+    const pct = totalTasks > 0 ? Math.round((doneCount / totalTasks) * 100) : 0;
+
+    const tokens: string[] = [];
+    for (const task of item.openTasks || []) {
+      (task.assignees || []).forEach((a) => {
+        if (a && a.trim()) tokens.push(a.trim());
+      });
+      if (task.owner && task.owner.trim()) tokens.push(task.owner.trim());
+    }
+    const seen = new Set<string>();
+    const assignees: { key: string; initial: string; name: string; av?: string; avBg?: string }[] = [];
+    for (const token of tokens) {
+      const member =
+        findMemberByToken(token, teamMembers) ||
+        teamMembers.find((m) => m.email.toLowerCase() === token.toLowerCase());
+      const key = member?.email || token.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const name = member ? memberDisplayName(member.email, teamMembers) : token;
+      assignees.push({ key, initial: avatarInitial(name), name, av: member?.av, avBg: member?.avBg });
+    }
+    const shownAvatars = assignees.slice(0, 8);
+    const extraAvatars = assignees.length - shownAvatars.length;
+
+    const openTasks = item.openTasks || [];
+    const preview = openTasks.slice(0, 4);
+    const hidden = Math.max(0, openTasks.length - preview.length);
+
+    return (
+      <div className={styles.initiativeDetail}>
+        <div className={styles.initiativeDetailTop}>
+          <span className={styles.initiativeDetailName} title={item.label}>
+            {item.label}
+          </span>
+          <span className={styles.initiativeDetailCounts}>
+            {openCount} open · {doneCount}/{totalTasks} done
+          </span>
+          <span className={styles.initiativeDetailSpacer} />
+          <InitiativeHealthBadge health={item.health} showOverdueTag={false} />
+          <button
+            type="button"
+            className={styles.initiativeDetailClose}
+            onClick={() => setInitiativeFilter(null)}
+            aria-label="Clear initiative"
+            title="Clear"
+          >
+            ×
+          </button>
+        </div>
+
+        <div className={styles.initiativeDetailTrack}>
+          <div
+            className={styles.initiativeDetailFill}
+            style={{ width: `${pct}%`, background: accent }}
+          />
+        </div>
+
+        <div className={styles.initiativeDetailBottom}>
+          {preview.length > 0 ? (
+            <ul className={styles.initiativeDetailTasks}>
+              {preview.map((t) => (
+                <li key={t.id} className={styles.initiativeDetailTask}>
+                  <span className={styles.initiativeDetailTaskDot} style={{ background: accent }} />
+                  <span className={styles.initiativeDetailTaskTitle}>
+                    {t.title || t.name || 'Untitled task'}
+                  </span>
+                </li>
+              ))}
+              {hidden > 0 ? (
+                <li className={styles.initiativeDetailMore}>+{hidden} more</li>
+              ) : null}
+            </ul>
+          ) : (
+            <span className={styles.initiativeDetailEmpty}>No open tasks</span>
+          )}
+
+          {shownAvatars.length > 0 ? (
+            <div className={styles.initiativeDetailAvatars} aria-label="Assignees">
+              {shownAvatars.map((a) => (
+                <span
+                  key={a.key}
+                  className={styles.initiativeDetailAvatar}
+                  style={{
+                    background: a.avBg || 'var(--green-bg, #e6f5ef)',
+                    color: a.av || 'var(--green, #0e8a62)',
+                  }}
+                  title={a.name}
+                >
+                  {a.initial}
+                </span>
+              ))}
+              {extraAvatars > 0 ? (
+                <span
+                  className={`${styles.initiativeDetailAvatar} ${styles.initiativeDetailAvatarMore}`}
+                >
+                  +{extraAvatars}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className={styles.page}>
@@ -389,6 +514,7 @@ export default function TasksDashboardView() {
         statusColumns={statusColumns}
       />
 
+      <div className={styles.momentumGroup}>
       <TaskDailyProgress
         allTasks={allTasks}
         userEmail={userEmail}
@@ -400,7 +526,20 @@ export default function TasksDashboardView() {
         month={urlMonth}
         selectedInitiativeFilter={initiativeFilter}
         onToggleInitiativeFilter={handleToggleInitiativeFilter}
+        onExpandedInitiativeChange={setInitiativeDetail}
       />
+
+      {/* Initiative detail: a slim panel BETWEEN the strip and the task columns.
+          Collapses to zero height when no initiative is selected. */}
+      <div
+        className={`${styles.initiativeDetailWrap} ${
+          initiativeDetail ? styles.initiativeDetailOpen : ''
+        }`}
+        aria-hidden={!initiativeDetail}
+      >
+        {initiativeDetailRetain ? renderInitiativeDetail(initiativeDetailRetain) : null}
+      </div>
+      </div>
 
       {initiativeFilter ? (
         <div className={styles.initiativeFilterBanner}>
@@ -418,7 +557,6 @@ export default function TasksDashboardView() {
         </div>
       ) : null}
 
-      {hasDueSectionTasks ? (
       <div className={styles.sections}>
           {DUE_SECTIONS.map((section) => {
             const tasks = sectionTasks[section.id];
@@ -481,7 +619,6 @@ export default function TasksDashboardView() {
             );
           })}
       </div>
-      ) : null}
 
       <TaskDetailPanel
         key={selectedTask?.id || 'none'}

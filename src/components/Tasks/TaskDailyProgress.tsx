@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CommandTask } from '@/types/task';
 import type { TeamMember } from '@/lib/useTeamRoster';
-import { memberDisplayName, findMemberByToken } from '@/lib/useTeamRoster';
+import { memberDisplayName } from '@/lib/useTeamRoster';
 import { useAvengersMode } from '@/lib/avengers-mode-context';
 import { formatAvengerDisplay } from '@/lib/avengersMode';
 import {
@@ -16,7 +16,6 @@ import { calendarToday } from '@/lib/taskDashboard';
 import { useOwnerInitiativeScope } from '@/lib/useOwnerInitiativeScope';
 import type { OwnerScopeItem } from '@/lib/ownerInitiativeScope';
 import { isSameInitiativeFilter, type InitiativeFilter } from '@/lib/initiativeFilter';
-import InitiativeHealthBadge from '@/components/InitiativeHealth/InitiativeHealthBadge';
 import TaskMyDayDrawer, { type DrawerTab } from './TaskMyDayDrawer';
 import styles from './TaskDailyProgress.module.css';
 
@@ -49,6 +48,9 @@ interface TaskDailyProgressProps {
   selectedInitiativeFilter: InitiativeFilter | null;
   /** Toggle the initiative task-filter — same behavior as the old OwnerInitiativesSection cards. */
   onToggleInitiativeFilter: (item: OwnerScopeItem) => void;
+  /** Reports the currently expanded initiative so the parent can render the detail panel
+   *  between the strip and the task columns (keeps the strip at its compact height). */
+  onExpandedInitiativeChange?: (item: OwnerScopeItem | null) => void;
 }
 
 const LEADERBOARD_TOP = 3;
@@ -84,6 +86,7 @@ export default function TaskDailyProgress({
   month,
   selectedInitiativeFilter,
   onToggleInitiativeFilter,
+  onExpandedInitiativeChange,
 }: TaskDailyProgressProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<DrawerTab>('activity');
@@ -128,11 +131,11 @@ export default function TaskDailyProgress({
       ) || null,
     [initiativeItems, selectedInitiativeFilter]
   );
-  // Retain the last expanded item so its content stays visible during the collapse animation.
-  const [detailItem, setDetailItem] = useState<OwnerScopeItem | null>(null);
+  // Report the expanded initiative upward — the detail panel is rendered by the parent
+  // (TasksDashboardView), between the strip and the task columns, so the strip never grows.
   useEffect(() => {
-    if (expandedItem) setDetailItem(expandedItem);
-  }, [expandedItem]);
+    onExpandedInitiativeChange?.(expandedItem);
+  }, [expandedItem, onExpandedInitiativeChange]);
 
   // Leaderboard is always global; "You" is always the logged-in user.
   const leaderboard = useMemo(
@@ -190,132 +193,6 @@ export default function TaskDailyProgress({
     );
   };
 
-  // Collect assignee tokens from the initiative's in-scope open tasks.
-  const collectAssigneeTokens = (item: OwnerScopeItem): string[] => {
-    const tokens: string[] = [];
-    const push = (t?: string) => {
-      const v = (t || '').trim();
-      if (v) tokens.push(v);
-    };
-    for (const task of item.openTasks || []) {
-      (task.assignees || []).forEach(push);
-      push(task.owner);
-    }
-    return tokens;
-  };
-
-  const resolveAssignee = (token: string) => {
-    const member =
-      findMemberByToken(token, teamMembers) ||
-      teamMembers.find((m) => m.email.toLowerCase() === token.toLowerCase());
-    const name = member ? displayMemberName(member.email, teamMembers) : token;
-    return {
-      key: member?.email || token.toLowerCase(),
-      initial: avatarInitial(name),
-      name,
-      av: member?.av,
-      avBg: member?.avBg,
-    };
-  };
-
-  const TASK_PREVIEW_LIMIT = 6;
-
-  const renderDetailPanel = (item: OwnerScopeItem) => {
-    const accent = HEALTH_ACCENT[item.health.color] || 'var(--green, #0e8a62)';
-    const { openCount, doneCount, totalTasks } = item.health;
-    const pct = totalTasks > 0 ? Math.round((doneCount / totalTasks) * 100) : 0;
-
-    const seen = new Set<string>();
-    const assignees: ReturnType<typeof resolveAssignee>[] = [];
-    for (const token of collectAssigneeTokens(item)) {
-      const a = resolveAssignee(token);
-      if (seen.has(a.key)) continue;
-      seen.add(a.key);
-      assignees.push(a);
-    }
-    const shownAvatars = assignees.slice(0, 10);
-    const extraAvatars = assignees.length - shownAvatars.length;
-
-    const openTasks = item.openTasks || [];
-    const previewTasks = openTasks.slice(0, TASK_PREVIEW_LIMIT);
-    const hiddenTasks = Math.max(0, openTasks.length - previewTasks.length);
-
-    return (
-      <div className={styles.detailPanel}>
-        <div className={styles.detailHeader}>
-          <div className={styles.detailTitleWrap}>
-            <span className={styles.detailName}>{item.label}</span>
-            <span className={styles.detailRole}>{item.roleLabel}</span>
-          </div>
-          <div className={styles.detailHeaderRight}>
-            <InitiativeHealthBadge health={item.health} showOverdueTag={false} />
-            <button
-              type="button"
-              className={styles.detailClose}
-              onClick={() => onToggleInitiativeFilter(item)}
-              aria-label="Collapse initiative details"
-              title="Clear"
-            >
-              ×
-            </button>
-          </div>
-        </div>
-
-        <div className={styles.detailSummary}>
-          {openCount} open · {doneCount}/{totalTasks} done
-        </div>
-
-        <div className={styles.detailProgressTrack}>
-          <div
-            className={styles.detailProgressFill}
-            style={{ width: `${pct}%`, background: accent }}
-          />
-        </div>
-
-        {previewTasks.length > 0 ? (
-          <ul className={styles.detailTaskList}>
-            {previewTasks.map((task) => (
-              <li key={task.id} className={styles.detailTaskItem}>
-                <span className={styles.detailTaskDot} style={{ background: accent }} />
-                <span className={styles.detailTaskTitle}>
-                  {task.title || task.name || 'Untitled task'}
-                </span>
-              </li>
-            ))}
-            {hiddenTasks > 0 ? (
-              <li className={styles.detailTaskMore}>
-                +{hiddenTasks} more open task{hiddenTasks === 1 ? '' : 's'}
-              </li>
-            ) : null}
-          </ul>
-        ) : null}
-
-        {shownAvatars.length > 0 ? (
-          <div className={styles.detailAvatars} aria-label="Assignees">
-            {shownAvatars.map((a) => (
-              <span
-                key={a.key}
-                className={styles.detailAvatar}
-                style={{
-                  background: a.avBg || 'var(--green-bg, #e6f5ef)',
-                  color: a.av || 'var(--green, #0e8a62)',
-                }}
-                title={a.name}
-              >
-                {a.initial}
-              </span>
-            ))}
-            {extraAvatars > 0 ? (
-              <span className={`${styles.detailAvatar} ${styles.detailAvatarMore}`}>
-                +{extraAvatars}
-              </span>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
-    );
-  };
-
   return (
     <>
       <section className={styles.panel} aria-label="Today's momentum">
@@ -361,7 +238,6 @@ export default function TaskDailyProgress({
 
           {/* Row 2: initiative chips — collapses entirely when the viewed user owns none. */}
           {initiativeItems.length > 0 ? (
-            <div className={styles.initiativesBlock}>
             <div className={styles.initiativesRow}>
               <span className={styles.initiativesLabel}>Your initiatives</span>
               <span className={styles.rowDivider} aria-hidden />
@@ -403,14 +279,6 @@ export default function TaskDailyProgress({
                   );
                 })}
               </div>
-            </div>
-
-            <div
-              className={`${styles.detailWrap} ${expandedItem ? styles.detailOpen : ''}`}
-              aria-hidden={!expandedItem}
-            >
-              {detailItem ? renderDetailPanel(detailItem) : null}
-            </div>
             </div>
           ) : null}
         </div>

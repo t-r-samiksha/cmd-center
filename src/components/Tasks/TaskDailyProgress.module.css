@@ -246,7 +246,10 @@
 }
 
 /* ---- Row 2 expand: initiative detail panel (click a chip to expand) ---- */
-.initiativesBlock {
+/* Groups the momentum strip + its detail panel as one flex item, so the detail
+   panel collapses below the strip (never growing the strip) and the task columns
+   below stay in normal flow. */
+.stripGroup {
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -263,14 +266,14 @@
 }
 
 .detailPanel {
-  margin-top: 4px;
-  padding: 8px 12px;
+  margin-top: 8px;
+  padding: 10px 14px;
   display: flex;
   flex-direction: column;
   gap: 7px;
   background: var(--bg2);
-  border-top: 1px solid var(--border);
-  border-radius: 0 0 8px 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
 }
 
 .detailHeader {

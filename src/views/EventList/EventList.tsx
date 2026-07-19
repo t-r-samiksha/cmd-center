@@ -18,13 +18,10 @@ import NewEventModal from '@/components/Modals/NewEventModal';
 import { useToast } from '@/components/Toast/ToastContext';
 import { useSearchParams } from 'next/navigation';
 import { resolveEventColor } from '@/lib/eventColors';
-import {
-  formatOthersLabel,
-  parseInitiativeOwnership,
-} from '@/lib/initiativeOwnership';
+import { parseInitiativeOwnership } from '@/lib/initiativeOwnership';
 import { computeInitiativeHealth } from '@/lib/initiativeHealth';
 import InitiativeHealthBadge from '@/components/InitiativeHealth/InitiativeHealthBadge';
-import { isInitiativeGovernancePending, isInitiativeGovernanceRejected, matchesInitiativeMonthFilter } from '@/lib/marketingGovernance';
+import { matchesInitiativeMonthFilter } from '@/lib/marketingGovernance';
 import { getInitiativeTaskProgressPercent, computeInitiativePhase, getRoadmapStages } from '@/lib/eventStageProgress';
 
 interface EventListProps {
@@ -33,6 +30,14 @@ interface EventListProps {
   hideToggle?: boolean;
   layout?: 'vertical' | 'kanban';
   entityKind?: InitiativeEntityKind;
+}
+
+const AVATAR_COLORS = ['#6366F1', '#EC4899', '#10B981', '#F59E0B', '#3B82F6', '#EF4444', '#8B5CF6', '#14B8A6'];
+
+function avatarColorFor(name: string): string {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+  return AVATAR_COLORS[hash % AVATAR_COLORS.length];
 }
 
 const EventList: React.FC<EventListProps> = ({ 
@@ -290,85 +295,69 @@ const EventList: React.FC<EventListProps> = ({
                     phaseEvents.map(event => {
                       const eventColor = resolveEventColor(event, formConfig);
                       const health = computeInitiativeHealth(event);
-                      const isPendingApproval = isInitiativeGovernancePending(event.governanceStatus);
-                      const isRejected = isInitiativeGovernanceRejected(event.governanceStatus);
-                      const healthCardClass =
-                        health.color === 'red'
-                          ? styles.premiumCardHealthRed
-                          : health.color === 'amber'
-                            ? styles.premiumCardHealthAmber
-                            : '';
+                      const progress = getProgress(event);
                       const progressFillClass =
                         health.color === 'red'
-                          ? styles.pProgressFillRed
+                          ? styles.compactProgressFillRed
                           : health.color === 'amber'
-                            ? styles.pProgressFillAmber
-                            : '';
+                            ? styles.compactProgressFillAmber
+                            : styles.compactProgressFillGreen;
+                      const { owner, others } = parseInitiativeOwnership(event.owner, event.others);
+                      const assignees = [owner, ...others].filter(Boolean).slice(0, 3);
                       return (
-                      <div 
-                        key={event.id} 
-                        className={`${styles.premiumCard} ${healthCardClass}`.trim()} 
+                      <div
+                        key={event.id}
+                        className={styles.compactCard}
                         onClick={() => onOpenEvent(event.id)}
                         draggable
                         onDragStart={(e) => handleDragStart(e, event.id)}
-                        style={eventColor ? { borderTop: `3px solid ${eventColor}` } : {}}
+                        style={{ borderTopColor: eventColor || '#ccc' }}
                       >
-                        <div className={styles.cardMain}>
-                          <div className={styles.cardTitleRow}>
-                            <div className={styles.pCardTitle}>{event.name}</div>
-                            {isPendingApproval && (
-                              <span className={styles.governanceBadge}>Pending approval</span>
-                            )}
-                            {isRejected && (
-                              <span className={`${styles.governanceBadge} ${styles.governanceBadgeRejected}`}>
-                                Rejected
-                              </span>
-                            )}
-                            <InitiativeHealthBadge health={health} />
+                        <div className={styles.compactCardRow1}>
+                          <div className={styles.compactCardTitle} title={event.name}>
+                            {event.name}
                           </div>
-                          
-                          <div className={styles.pCardMeta}>
-                            {config.defaultTypeLabel ? (event.type || config.entityTag) : event.city} · {event.date}
-                          </div>
-                          {(event.targetKpi || event.achievedKpi) && (
-                            <div className={styles.pCardMeta} style={{ fontSize: '10px', marginTop: '6px', opacity: 0.9 }}>
-                              Target KPI: {event.targetKpi || '—'} · Achieved: {event.achievedKpi || '—'}
-                            </div>
-                          )}
-                          <div className={styles.pProgressWrap}>
-                            <div className={styles.pProgressLabel}>
-                              <span>Progress</span>
-                              <span>{getProgress(event)}%</span>
-                            </div>
-                            <div className={styles.pProgressBar}>
-                              <div
-                                className={`${styles.pProgressFill} ${progressFillClass}`.trim()}
-                                style={{ width: `${getProgress(event)}%` }}
-                              />
-                            </div>
-                          </div>
+                          <InitiativeHealthBadge health={health} showOverdueTag={false} />
                         </div>
 
-                        <div className={styles.cardFooter}>
-                          <div className={styles.footerLeft}>
-                            {(() => {
-                              const { owner, others } = parseInitiativeOwnership(
-                                event.owner,
-                                event.others
-                              );
-                              const othersLabel = formatOthersLabel(others);
-                              return (
-                                <>
-                                  <div className={styles.avatar}>{owner?.[0] || 'U'}</div>
-                                  <span>
-                                    {owner || 'Unassigned'}
-                                    {othersLabel ? ` +${others.length}` : ''}
-                                  </span>
-                                </>
-                              );
-                            })()}
+                        <div className={styles.compactCardRow2}>
+                          <div className={styles.compactDate}>
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <rect x="3" y="4" width="18" height="18" rx="2" />
+                              <line x1="16" y1="2" x2="16" y2="6" />
+                              <line x1="8" y1="2" x2="8" y2="6" />
+                              <line x1="3" y1="10" x2="21" y2="10" />
+                            </svg>
+                            <span>{event.date || '—'}</span>
                           </div>
-                          <div className={styles.footerRight}>
+
+                          <div className={styles.compactAvatars}>
+                            {assignees.length > 0 ? (
+                              assignees.map((name, i) => (
+                                <div
+                                  key={`${name}-${i}`}
+                                  className={styles.compactAvatar}
+                                  style={{ backgroundColor: avatarColorFor(name), zIndex: assignees.length - i }}
+                                  title={name}
+                                >
+                                  {name[0]?.toUpperCase() || '?'}
+                                </div>
+                              ))
+                            ) : (
+                              <div className={styles.compactAvatar} style={{ backgroundColor: 'var(--bg3)', color: 'var(--text3)' }}>
+                                ?
+                              </div>
+                            )}
+                          </div>
+
+                          <div className={styles.compactProgress}>
+                            <span className={styles.compactProgressText}>{progress}%</span>
+                            <div className={styles.compactProgressBar}>
+                              <div
+                                className={`${styles.compactProgressFill} ${progressFillClass}`.trim()}
+                                style={{ width: `${progress}%` }}
+                              />
+                            </div>
                           </div>
                         </div>
                       </div>

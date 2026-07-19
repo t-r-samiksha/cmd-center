@@ -98,74 +98,126 @@
 .kanbanCardGrid {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 8px;
 }
 
-.premiumCard {
+.compactCard {
   background: var(--bg2);
-  border-radius: 20px;
-  padding: 20px;
-  box-shadow: var(--sh-sm);
+  border-radius: 10px;
   border: 1px solid var(--border);
+  border-top: 4px solid transparent;
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  gap: 6px;
   cursor: pointer;
-  position: relative;
-  overflow: hidden;
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
 }
 
-.premiumCard:hover {
-  transform: translateY(-4px);
-  box-shadow: var(--sh-md);
-  border-color: var(--border2);
+.compactCard:hover {
+  box-shadow: var(--sh-sm);
+  transform: translateY(-1px);
 }
 
-.premiumCardHealthGreen {
-  border-color: color-mix(in srgb, var(--green, #0e8a62) 38%, var(--border));
-  background: color-mix(in srgb, var(--green-bg, #d4ede3) 52%, var(--bg2));
-  box-shadow: 0 2px 10px color-mix(in srgb, var(--green, #0e8a62) 10%, transparent);
-}
-
-.premiumCardHealthGreen:hover {
-  border-color: color-mix(in srgb, var(--green, #0e8a62) 55%, var(--border));
-}
-
-.premiumCardHealthRed {
-  border-color: color-mix(in srgb, var(--red) 45%, var(--border));
-  background: color-mix(in srgb, var(--red-bg) 65%, var(--bg2));
-  box-shadow: 0 2px 12px color-mix(in srgb, var(--red) 18%, transparent);
-}
-
-.premiumCardHealthRed:hover {
-  border-color: var(--red, #dc2626);
-}
-
-.premiumCardHealthAmber {
-  border-color: color-mix(in srgb, var(--amber) 40%, var(--border));
-  background: color-mix(in srgb, var(--amber-bg) 55%, var(--bg2));
-}
-
-.cardTitleRow {
+.compactCardRow1 {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: 10px;
-  margin-bottom: 4px;
+  gap: 8px;
 }
 
-.cardMain {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.pCardTitle {
+.compactCardTitle {
   font-size: 14px;
   font-weight: 700;
   color: var(--text);
-  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
+}
+
+.compactCardRow2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.compactDate {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text3);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.compactAvatars {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.compactAvatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff;
+  border: 2px solid var(--bg2);
+  margin-left: -8px;
+}
+
+.compactAvatar:first-child {
+  margin-left: 0;
+}
+
+.compactProgress {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.compactProgressText {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text2);
+  min-width: 26px;
+  text-align: right;
+}
+
+.compactProgressBar {
+  width: 60px;
+  height: 4px;
+  background: var(--bg3);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.compactProgressFill {
+  height: 100%;
+  border-radius: 4px;
+  background: var(--purple);
+  transition: width 0.3s ease;
+}
+
+.compactProgressFillGreen {
+  background: var(--green, #0e8a62);
+}
+
+.compactProgressFillRed {
+  background: var(--red, #dc2626);
+}
+
+.compactProgressFillAmber {
+  background: var(--amber, #b86e00);
 }
 
 .badge {
@@ -176,87 +228,6 @@
   text-transform: uppercase;
   background: var(--purple-bg);
   color: var(--purple);
-}
-
-.pCardMeta {
-  font-size: 12px;
-  color: var(--text3);
-  font-weight: 500;
-}
-
-.pProgressWrap {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.pProgressLabel {
-  display: flex;
-  justify-content: space-between;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--text2);
-}
-
-.pProgressBar {
-  height: 6px;
-  background: var(--bg3);
-  border-radius: 10px;
-  overflow: hidden;
-}
-
-.pProgressFill {
-  height: 100%;
-  background: var(--purple);
-  border-radius: 10px;
-  transition: width 0.3s ease;
-}
-
-.pProgressFillGreen {
-  background: var(--green, #0e8a62);
-}
-
-.pProgressFillRed {
-  background: var(--red, #dc2626);
-}
-
-.pProgressFillAmber {
-  background: var(--amber, #b86e00);
-}
-
-.cardFooter {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 4px;
-}
-
-.footerLeft {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--text2);
-  font-weight: 600;
-}
-
-.avatar {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--bg3);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--text3);
-}
-
-.footerRight {
-  display: flex;
-  align-items: center;
-  gap: 6px;
 }
 
 .statBadge {
@@ -282,18 +253,25 @@
 .roadmapHeader {
   background: var(--bg2);
   border-radius: 20px;
-  padding: 24px 32px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  box-shadow: var(--sh-sm);
   border: 1px solid var(--border);
+  box-shadow: var(--sh-sm);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  margin-bottom: 0px;
+}
+
+.roadmapInfo {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
 }
 
 .roadmapInfo h2 {
   font-family: 'Instrument Sans', sans-serif;
   font-size: 20px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--text);
   margin: 0;
 }
@@ -301,7 +279,7 @@
 .roadmapInfo p {
   font-size: 13px;
   color: var(--text3);
-  margin: 4px 0 0;
+  margin: 0;
 }
 
 .roadmapStats {
@@ -325,25 +303,6 @@
   color: var(--text3);
   font-weight: 700;
   text-transform: uppercase;
-}
-
-.governanceBadge {
-  flex-shrink: 0;
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: var(--amber-bg, rgba(245, 158, 11, 0.15));
-  color: var(--amber-l, #d97706);
-  border: 1px solid var(--amber-br, rgba(245, 158, 11, 0.35));
-}
-
-.governanceBadgeRejected {
-  background: var(--red-bg, rgba(239, 68, 68, 0.12));
-  color: var(--red-l, #dc2626);
-  border-color: var(--red-br, rgba(239, 68, 68, 0.35));
 }
 
 .progressItem {

@@ -473,6 +473,17 @@ function pickDesc(ev: Record<string, unknown>): string {
   return firstNonEmptyStr(ev, ['description', 'if7']);
 }
 
+type StageBoardTaskRowProps = {
+  task: any;
+  isFinished: boolean;
+  assigneeDisplay: string;
+  users: Array<{ id: string; displayName?: string; name?: string }>;
+  onOpen: (id: string) => void;
+  onDelete: (id: string) => void;
+  onUpdate: (id: string, updates: Record<string, unknown>) => void;
+  onAddResource: (id: string) => void;
+};
+
 const getStatusClass = (status: string) => {
   const s = status.toLowerCase();
   if (s === 'to do') return 'status-to-do';
@@ -482,37 +493,57 @@ const getStatusClass = (status: string) => {
   return '';
 };
 
-type StageBoardTaskCardProps = {
-  task: any;
-  isTaskOverdue: boolean;
-  isFinished: boolean;
-  users: Array<{ id: string; displayName?: string; name?: string }>;
-  onOpen: (id: string) => void;
-  onDelete: (id: string) => void;
-  onUpdate: (id: string, updates: Record<string, unknown>) => void;
-  onAddResource: (id: string) => void;
+// Short labels for the default event stage ids (p1-p6). Falls back to a
+// trimmed word from the actual stage name for custom stages or other
+// entity kinds (program/campaign/sales), whose stage sets differ.
+const DEFAULT_STAGE_SHORT_LABELS: Record<string, string> = {
+  p1: 'Planning',
+  p2: 'Promos',
+  p3: 'Reminders',
+  p4: 'Event',
+  p5: 'Post',
+  p6: 'Connect',
 };
 
-function StageBoardTaskCard({
+const STAGE_LABEL_FILLER_WORDS = new Set([
+  'and', 'the', 'of', 'during', 'post', 'pre', 'initial', 'final', 'setup',
+]);
+
+function shortStageLabel(stage: { id: string | number; name?: string }): string {
+  const known = DEFAULT_STAGE_SHORT_LABELS[String(stage.id)];
+  if (known) return known;
+  const words = String(stage.name || '').split(/[\s&/-]+/).filter(Boolean);
+  const meaningful =
+    words.find((w) => !STAGE_LABEL_FILLER_WORDS.has(w.toLowerCase())) || words[0] || String(stage.name || '');
+  return meaningful.length > 10 ? `${meaningful.slice(0, 10)}…` : meaningful;
+}
+
+function priorityPillInfo(priority?: string): { label: string; bg: string; color: string } | null {
+  const p = (priority || '').toLowerCase();
+  if (p === 'urgent') return { label: 'Urgent', bg: '#FCEBEB', color: '#A32D2D' };
+  if (p === 'high') return { label: 'High', bg: '#FCEBEB', color: '#A32D2D' };
+  if (p === 'medium') return { label: 'Medium', bg: '#FAEEDA', color: '#854F0B' };
+  if (p === 'low') return { label: 'Low', bg: 'var(--bg3)', color: 'var(--text3)' };
+  return null;
+}
+
+function StageBoardTaskRow({
   task,
-  isTaskOverdue,
   isFinished,
+  assigneeDisplay,
   users,
   onOpen,
   onDelete,
   onUpdate,
   onAddResource,
-}: StageBoardTaskCardProps) {
-  const statusClass = task.status.toLowerCase().replace(' ', '');
+}: StageBoardTaskRowProps) {
   const getTaskIcon = (_title: string) => '🎯';
 
   return (
     <div
-      key={task.id}
-      className={`${styles.kanbanCard} ${styles[statusClass]} ${isTaskOverdue ? styles.overdueTaskCard : ''} ${isFinished ? styles.completedCard : ''}`}
-      role="button"
+      className={`${styles.taskRow} ${isFinished ? styles.completedCard : ''}`}
+      role="row"
       tabIndex={0}
-      style={{ cursor: 'pointer' }}
       onClick={(e) => {
         const el = e.target as HTMLElement;
         if (el.closest('button, select, textarea, input, a')) return;
@@ -525,142 +556,125 @@ function StageBoardTaskCard({
         }
       }}
     >
-      {task.resources && task.resources.length > 0 && (
-        <div
-          style={{
-            position: 'absolute',
-            top: '-8px',
-            left: '12px',
-            zIndex: 20,
-          }}
-        >
-          <div
-            className={styles.resourceBadge}
-            style={{
-              width: '18px',
-              height: '18px',
-              fontSize: '9px',
-              boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
-              cursor: 'default',
-              pointerEvents: 'none',
-            }}
-          >
-            {task.resources.length}
+      <div className={styles.taskCellMain} role="cell">
+        <div className={styles.taskLargeIconWrapper}>
+          <div className={styles.taskIconCircleInner}>
+            {getTaskIcon(task.title || task.name || '')}
           </div>
         </div>
-      )}
-      {isTaskOverdue && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#ef4444', fontSize: '11px', fontWeight: 700, padding: '12px 12px 0' }}>
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '2px' }}><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-          Overdue Stage Deadline
-        </div>
-      )}
-      <div className={styles.cardTopSection}>
-        <div className={styles.cardHeaderRow}>
-          <button
-            type="button"
-            className={styles.cardDeleteBtn}
-            onClick={(e) => {
-              e.stopPropagation();
-              onDelete(task.id);
-            }}
-          >
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#DC2626" strokeWidth="2"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>
-          </button>
-        </div>
-        <div className={styles.taskMainRow}>
-          <div className={styles.taskLargeIconWrapper}>
-            <div className={styles.taskIconCircleInner}>
-              {getTaskIcon(task.title || task.name || '')}
-            </div>
-          </div>
-          <div className={styles.taskContent}>
-            <div className={`${styles.kanbanTaskTitle} ${isFinished ? styles.kanbanTaskTitleDone : ''}`}>
-              {task.title || task.name || 'Untitled task'}
-            </div>
-          </div>
+        <div className={`${styles.kanbanTaskTitle} ${isFinished ? styles.kanbanTaskTitleDone : ''}`}>
+          {task.title || task.name || 'Untitled task'}
         </div>
       </div>
-      <div className={styles.cardBottomSection} style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: '8px', padding: '8px 12px 12px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <button
-            type="button"
-            className={styles.addResourceHoverBtn}
-            style={{ width: '28px', height: '28px', fontSize: '16px' }}
-            title="Add resource"
-            onClick={(e) => {
-              e.stopPropagation();
-              onAddResource(task.id);
+
+      <div className={`${styles.taskCell} ${styles.taskPriorityCell}`} role="cell">
+        {(() => {
+          const priority = priorityPillInfo(task.priority);
+          if (!priority) return <span className={styles.priorityEmpty}>—</span>;
+          return (
+            <span
+              className={styles.priorityPill}
+              style={{ background: priority.bg, color: priority.color }}
+            >
+              <span className={styles.priorityDot} style={{ background: priority.color }} />
+              {priority.label}
+            </span>
+          );
+        })()}
+      </div>
+
+      <div className={styles.taskCell} role="cell">
+        <div className={`${styles.interactionPill} ${styles.cardAssigneePill}`}>
+          <div className={styles.cardAssigneePillInner}>
+            <div className={`${styles.pillIconCircle} ${styles.cardAssigneeAvatar}`}>
+              {assigneeDisplay ? getInitials(assigneeDisplay) : '?'}
+            </div>
+            <span className={styles.cardAssigneeName}>
+              {assigneeDisplay || 'Assignee...'}
+            </span>
+            <svg className={styles.pillChevron} viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 9l-7 7-7-7" /></svg>
+          </div>
+          <select
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: '100%',
+              height: '100%',
+              opacity: 0,
+              cursor: 'pointer',
+              appearance: 'none',
+              WebkitAppearance: 'none',
             }}
+            value={task.owner || ''}
+            onChange={(e) => onUpdate(task.id, { owner: e.target.value })}
           >
-            +
-          </button>
+            <option value="">Assignee...</option>
+            {users.map((u) => (
+              <option key={u.id} value={u.displayName || u.name}>
+                {u.displayName || u.name}
+              </option>
+            ))}
+          </select>
         </div>
-        <div className={styles.cardAssigneeStatusRow}>
-          <div className={`${styles.interactionPill} ${styles.cardAssigneePill}`}>
-            <div className={styles.cardAssigneePillInner}>
-              <div className={`${styles.pillIconCircle} ${styles.cardAssigneeAvatar}`}>
-                {task.owner ? getInitials(task.owner) : '?'}
-              </div>
-              <span className={styles.cardAssigneeName}>
-                {task.owner || 'Assignee...'}
-              </span>
-              <svg className={styles.pillChevron} viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 9l-7 7-7-7" /></svg>
-            </div>
-            <select
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                width: '100%',
-                height: '100%',
-                opacity: 0,
-                cursor: 'pointer',
-                appearance: 'none',
-                WebkitAppearance: 'none',
-              }}
-              value={task.owner || ''}
-              onChange={(e) => onUpdate(task.id, { owner: e.target.value })}
-            >
-              <option value="">Assignee...</option>
-              {users.map((u) => (
-                <option key={u.id} value={u.displayName || u.name}>
-                  {u.displayName || u.name}
-                </option>
-              ))}
-            </select>
+      </div>
+
+      <div className={styles.taskCell} role="cell">
+        <div className={`${styles.statusDropdownClone} ${styles.cardStatusPill} ${styles[getStatusClass(task.status)]}`}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', pointerEvents: 'none' }}>
+            <div className={styles.statusDotClone} style={{ background: 'currentColor', width: '8px', height: '8px' }} />
+            <span style={{ fontSize: '11px', fontWeight: 'bold', color: 'inherit', whiteSpace: 'nowrap' }}>
+              {task.status}
+            </span>
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 9l-7 7-7-7" /></svg>
           </div>
-          <div className={`${styles.statusDropdownClone} ${styles.cardStatusPill} ${styles[getStatusClass(task.status)]}`}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', pointerEvents: 'none' }}>
-              <div className={styles.statusDotClone} style={{ background: 'currentColor', width: '8px', height: '8px' }} />
-              <span style={{ fontSize: '11px', fontWeight: 'bold', color: 'inherit', whiteSpace: 'nowrap' }}>
-                {task.status}
-              </span>
-              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 9l-7 7-7-7" /></svg>
-            </div>
-            <select
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                width: '100%',
-                height: '100%',
-                opacity: 0,
-                cursor: 'pointer',
-                appearance: 'none',
-                WebkitAppearance: 'none',
-              }}
-              value={task.status}
-              onChange={(e) => onUpdate(task.id, { status: e.target.value })}
-            >
-              <option value="To do">To do</option>
-              <option value="In progress">In progress</option>
-              <option value="In Review">In Review</option>
-              <option value="Done">Done</option>
-              <option value="Skipped">Skipped</option>
-            </select>
-          </div>
+          <select
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: '100%',
+              height: '100%',
+              opacity: 0,
+              cursor: 'pointer',
+              appearance: 'none',
+              WebkitAppearance: 'none',
+            }}
+            value={task.status}
+            onChange={(e) => onUpdate(task.id, { status: e.target.value })}
+          >
+            <option value="To do">To do</option>
+            <option value="In progress">In progress</option>
+            <option value="In Review">In Review</option>
+            <option value="Done">Done</option>
+            <option value="Skipped">Skipped</option>
+          </select>
         </div>
+      </div>
+
+      <div className={`${styles.taskCell} ${styles.taskRowActionsCell}`} role="cell">
+        <button
+          type="button"
+          className={styles.taskRowActionBtn}
+          title="Resources"
+          onClick={(e) => {
+            e.stopPropagation();
+            onAddResource(task.id);
+          }}
+        >
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg>
+        </button>
+        <button
+          type="button"
+          className={styles.taskRowActionBtn}
+          title="Delete task"
+          onClick={(e) => {
+            e.stopPropagation();
+            onDelete(task.id);
+          }}
+        >
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>
+        </button>
       </div>
     </div>
   );
@@ -720,6 +734,7 @@ const EventBoard: React.FC<EventBoardProps> = ({ externalId, onSelect, entityKin
   const [tempEventLink, setTempEventLink] = useState('');
   const [editingResourceId, setEditingResourceId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'tasks' | 'details' | 'analytics' | 'budget'>('tasks');
+  const [myTasksCollapsed, setMyTasksCollapsed] = useState(false);
   const [isEditingBudget, setIsEditingBudget] = useState(false);
   const [tempBudget, setTempBudget] = useState<number | string>('');
   const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
@@ -800,7 +815,12 @@ const EventBoard: React.FC<EventBoardProps> = ({ externalId, onSelect, entityKin
     void updateEvent(selectedEvent.id, { detailedTasks: synced.tasks }).catch(
       console.error
     );
-  }, [selectedEvent, templateTasks, stages, updateEvent]);
+    // Depend on the event id (not the whole object) — `selectedEvent` gets a new
+    // reference on every Firestore snapshot echo, including the echo of a task's
+    // own status-change write. Re-running this full-array `detailedTasks` write
+    // on every such echo races against (and can clobber) that concurrent edit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedEvent?.id, templateTasks, stages, updateEvent]);
 
   useEffect(() => {
     if (!selectedEvent || stages.length === 0) return;
@@ -809,7 +829,12 @@ const EventBoard: React.FC<EventBoardProps> = ({ externalId, onSelect, entityKin
     if (stages.some((s) => String(s.id) === storedPhase)) {
       setActiveStageId(storedPhase);
     }
-  }, [selectedEvent?.id, selectedEvent?.phase, stages]);
+    // Only re-sync when switching to a different event (or once stages load) —
+    // NOT every time `phase` advances mid-session, or completing a task would
+    // yank the active tab to the next stage and the just-finished task would
+    // appear to vanish from the list the user is looking at.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedEvent?.id, stages]);
 
   const taskFlattenParent = useMemo((): MarketingParent | null => {
     if (!selectedEvent) return null;
@@ -1298,9 +1323,6 @@ const EventBoard: React.FC<EventBoardProps> = ({ externalId, onSelect, entityKin
 
     if (nextPhase !== currentPhase) {
       updatePayload.phase = nextPhase;
-      if (nextPhase !== 'completed') {
-        setActiveStageId(nextPhase);
-      }
       if (statusMovedToFinished && allFinishedInStage) {
         const nextStage = stages.find((s) => String(s.id) === nextPhase);
         if (nextPhase === 'completed') {
@@ -1711,20 +1733,25 @@ const EventBoard: React.FC<EventBoardProps> = ({ externalId, onSelect, entityKin
           )}
         </div>
       )}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
-        <button className={styles.backBtn} onClick={() => {
-          const route = resolveBackRoute(searchParams, {
-            externalId,
-            listRoute: config.listRoute,
-          });
-          if (route) router.push(route);
-          else {
-            setSelectedEventId(null);
-            if (onSelect) onSelect(null);
-          }
-        }}>← Back</button>
-        <div className={styles.redesignHeaderCard} style={{ flex: 1 }}>
+      <div className={styles.redesignHeaderCard} style={{ marginBottom: '12px' }}>
           <div className={styles.headerLeftPart}>
+            <button
+              className={styles.backBtnIconSquare}
+              title="Back"
+              onClick={() => {
+                const route = resolveBackRoute(searchParams, {
+                  externalId,
+                  listRoute: config.listRoute,
+                });
+                if (route) router.push(route);
+                else {
+                  setSelectedEventId(null);
+                  if (onSelect) onSelect(null);
+                }
+              }}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
+            </button>
             <div className={styles.headerCalendarIconBox}>
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#6366F1" strokeWidth="2.5">
                 <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
@@ -1797,7 +1824,6 @@ const EventBoard: React.FC<EventBoardProps> = ({ externalId, onSelect, entityKin
             )}
           </div>
         </div>
-      </div>
 
       <div className={styles.tabNavigation}>
         <button
@@ -2295,9 +2321,9 @@ const EventBoard: React.FC<EventBoardProps> = ({ externalId, onSelect, entityKin
                             size="compact"
                             value={editFormData.owner || ''}
                             placeholder="Select owner…"
-                            options={users.map((u) => ({
-                              value: u.displayName || u.name,
-                              label: u.displayName || u.name,
+                            options={teamMembers.map((m) => ({
+                              value: m.name,
+                              label: m.name,
                             }))}
                             onChange={(v) => {
                               setEditFormData({ ...editFormData, owner: v });
@@ -2332,9 +2358,9 @@ const EventBoard: React.FC<EventBoardProps> = ({ externalId, onSelect, entityKin
                             size="compact"
                             values={editFormData.others || []}
                             placeholder="Select others…"
-                            options={users.map((u) => ({
-                              value: u.displayName || u.name,
-                              label: u.displayName || u.name,
+                            options={teamMembers.map((m) => ({
+                              value: m.name,
+                              label: m.name,
                             }))}
                             onChange={(next) => {
                               setEditFormData({ ...editFormData, others: next });
@@ -2698,148 +2724,136 @@ const EventBoard: React.FC<EventBoardProps> = ({ externalId, onSelect, entityKin
 
       {activeTab === 'tasks' && (
         <div className={styles.tasksTabContainer}>
-          <div className={styles.roadmapAndBudget}>
-            <div className={styles.roadmapCard} style={{ width: '100%' }}>
-              {(() => {
-                const taskStats = countVisibleEventTasks(initiativeTasks, stages);
-                const { total: totalTasks, finished: completedTasks, percent: overallProgress } = taskStats;
+          <div className={styles.stageTimelineStrip}>
+            {(() => {
+              const currentStage = stages.find((s) => String(s.id) === String(activeStageId));
+              return (
+                <div className={styles.activeStageBlock}>
+                  <span className={styles.activeStageLabel}>Active Stage</span>
+                  <span className={styles.activeStagePill}>
+                    <span className={styles.activeStageDot} />
+                    {currentStage?.name}
+                  </span>
+                </div>
+              );
+            })()}
 
-                const todayStr = getTodayYMD();
-                const hasAnyOverdueStage = stages.some(stage => {
-                  const deadlineStr = selectedEvent.stageDeadlines?.[stage.id];
-                  if (!deadlineStr) return false;
-                  const stageTasks = (initiativeTasks || []).filter((t: any) => String(t.stageId) === String(stage.id));
-                  const isStageIncomplete = stageTasks.length > 0 && stageTasks.some((t: any) => {
-                    const s = t.status.toLowerCase();
-                    return s !== 'done' && s !== 'skipped';
-                  });
-                  return deadlineStr < todayStr && isStageIncomplete;
-                });
+            {(() => {
+              const todayStr = getTodayYMD();
+              const roadmapStages = getRoadmapStages(stages);
 
-                return (
-                  <>
-                    <div className={styles.roadmapHdr}>
-                      <span className={styles.roadmapTitle}>{config.roadmapDateLabel}: {formatEventDateDMY(selectedEvent.date)}</span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                        <span className={styles.roadmapPercent}>{overallProgress}% Completed</span>
-                        <span style={{
-                          fontSize: '12px',
-                          fontWeight: 700,
-                          color: hasAnyOverdueStage ? '#ef4444' : 'var(--text3)',
-                          background: hasAnyOverdueStage ? 'var(--red-bg)' : 'var(--bg2)',
-                          padding: '4px 10px',
-                          borderRadius: '8px',
-                          border: hasAnyOverdueStage ? '1px solid var(--red-br)' : '1px solid var(--border)'
-                        }}>
-                          {completedTasks}/{totalTasks} Tasks
-                        </span>
-                      </div>
-                    </div>
-                  </>
-                );
-              })()}
-              {(() => {
-                const todayStr = getTodayYMD();
-                const roadmapStages = getRoadmapStages(stages);
+              return (
+                <div className={styles.roadmapSteps}>
+                  {roadmapStages.map((stage, idx) => {
+                    const isActive = String(activeStageId) === String(stage.id);
+                    const stageTasks = (initiativeTasks || []).filter(
+                      (t: any) => String(t.stageId) === String(stage.id)
+                    );
+                    const progress = getStageConnectorProgress(
+                      selectedEvent,
+                      stage.id,
+                      initiativeTasks
+                    );
+                    const stageComplete = isStageComplete(
+                      selectedEvent,
+                      stage.id,
+                      initiativeTasks
+                    );
+                    const isSkippedStage = isStageVisuallySkipped(
+                      selectedEvent,
+                      stage.id,
+                      initiativeTasks
+                    );
+                    const isCompleted = stageComplete && !isSkippedStage;
+                    const explicitlySkipped = isStageExplicitlySkipped(
+                      selectedEvent,
+                      stage.id
+                    );
+                    const canSkipStage = !stageComplete && !governanceLocked;
+                    const canUnskipStage = explicitlySkipped && !governanceLocked;
 
-                return (
-                  <div className={styles.roadmapSteps}>
-                    {roadmapStages.map((stage, idx) => {
-                      const isActive = String(activeStageId) === String(stage.id);
-                      const stageTasks = (initiativeTasks || []).filter(
-                        (t: any) => String(t.stageId) === String(stage.id)
-                      );
-                      const progress = getStageConnectorProgress(
-                        selectedEvent,
-                        stage.id,
-                        initiativeTasks
-                      );
-                      const stageComplete = isStageComplete(
-                        selectedEvent,
-                        stage.id,
-                        initiativeTasks
-                      );
-                      const isSkippedStage = isStageVisuallySkipped(
-                        selectedEvent,
-                        stage.id,
-                        initiativeTasks
-                      );
-                      const isCompleted = stageComplete && !isSkippedStage;
-                      const explicitlySkipped = isStageExplicitlySkipped(
-                        selectedEvent,
-                        stage.id
-                      );
-                      const canSkipStage = !stageComplete && !governanceLocked;
-                      const canUnskipStage = explicitlySkipped && !governanceLocked;
+                    const deadlineStr = selectedEvent.stageDeadlines?.[stage.id];
+                    const isStageIncomplete =
+                      stageTasks.length > 0 &&
+                      stageTasks.some((t: any) => !isTaskFinishedStatus(t.status));
+                    const isOverdue =
+                      !!deadlineStr && deadlineStr < todayStr && isStageIncomplete;
 
-                      const deadlineStr = selectedEvent.stageDeadlines?.[stage.id];
-                      const isStageIncomplete =
-                        stageTasks.length > 0 &&
-                        stageTasks.some((t: any) => !isTaskFinishedStatus(t.status));
-                      const isOverdue =
-                        !!deadlineStr && deadlineStr < todayStr && isStageIncomplete;
-
-                      return (
-                        <div
-                          key={stage.id}
-                          className={`${styles.step} ${isActive ? styles.activeStep : ''} ${isCompleted ? styles.completedStep : ''} ${isSkippedStage ? styles.skippedStep : ''} ${isOverdue ? styles.overdueStep : ''}`}
-                          onClick={() => setActiveStageId(stage.id)}
-                          onMouseEnter={() =>
-                            handleStepMouseEnter(stage.id, { canSkip: canSkipStage, canUnskip: canUnskipStage })
-                          }
-                          onMouseLeave={handleStepMouseLeave}
-                        >
-                          {idx < roadmapStages.length - 1 && (
-                            <div className={styles.stepConnector}>
-                              <div
-                                className={styles.stepConnectorFill}
-                                style={{
-                                  width: `${progress * 100}%`,
-                                  backgroundColor: isOverdue ? '#ef4444' : undefined,
-                                }}
-                              />
-                            </div>
+                    return (
+                      <div
+                        key={stage.id}
+                        className={`${styles.step} ${isActive ? styles.activeStep : ''} ${isCompleted ? styles.completedStep : ''} ${isSkippedStage ? styles.skippedStep : ''} ${isOverdue ? styles.overdueStep : ''}`}
+                        onClick={() => setActiveStageId(stage.id)}
+                        onMouseEnter={() =>
+                          handleStepMouseEnter(stage.id, { canSkip: canSkipStage, canUnskip: canUnskipStage })
+                        }
+                        onMouseLeave={handleStepMouseLeave}
+                      >
+                        {idx < roadmapStages.length - 1 && (
+                          <div className={styles.stepConnector}>
+                            <div
+                              className={styles.stepConnectorFill}
+                              style={{
+                                width: `${progress * 100}%`,
+                                backgroundColor: isOverdue ? '#ef4444' : undefined,
+                              }}
+                            />
+                          </div>
+                        )}
+                        <div className={styles.stepCircle}>
+                          {stageComplete ? (
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                          ) : (
+                            stage.icon as React.ReactNode
                           )}
-                          <div className={styles.stepCircle}>
-                            {stageComplete ? (
-                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                            ) : (
-                              stage.icon as React.ReactNode
-                            )}
-                            {skipPromptStageId === String(stage.id) && skipPromptAction ? (
-                              <button
-                                type="button"
-                                className={
-                                  skipPromptAction === 'unskip'
-                                    ? styles.unskipStageBtn
-                                    : styles.skipStageBtn
+                          {skipPromptStageId === String(stage.id) && skipPromptAction ? (
+                            <button
+                              type="button"
+                              className={
+                                skipPromptAction === 'unskip'
+                                  ? styles.unskipStageBtn
+                                  : styles.skipStageBtn
+                              }
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (skipPromptAction === 'unskip') {
+                                  void handleUnskipStage(stage.id);
+                                } else {
+                                  void handleSkipStage(stage.id);
                                 }
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  if (skipPromptAction === 'unskip') {
-                                    void handleUnskipStage(stage.id);
-                                  } else {
-                                    void handleSkipStage(stage.id);
-                                  }
-                                }}
-                              >
-                                {skipPromptAction === 'unskip' ? 'Unskip step' : 'Skip step'}
-                              </button>
-                            ) : null}
-                          </div>
-                          <div className={styles.stepLabel} title={stage.name}>
-                            {stage.name}
-                          </div>
+                              }}
+                            >
+                              {skipPromptAction === 'unskip' ? 'Unskip step' : 'Skip step'}
+                            </button>
+                          ) : null}
                         </div>
-                      );
-                    })}
+                        <div className={styles.stepLabel} title={stage.name}>
+                          {shortStageLabel(stage)}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
+
+            {(() => {
+              const taskStats = countVisibleEventTasks(initiativeTasks, stages);
+              const { total: totalTasks, finished: completedTasks, percent: overallProgress } = taskStats;
+              return (
+                <div className={styles.eventTimelineProgress}>
+                  <div className={styles.eventTimelineProgressBar}>
+                    <div className={styles.eventTimelineProgressFill} style={{ width: `${overallProgress}%` }} />
                   </div>
-                );
-              })()}
-            </div>
+                  <span className={styles.eventTimelineDonePercent}>{overallProgress}% Done</span>
+                  <span className={styles.eventTimelineTaskBadge}>{completedTasks}/{totalTasks} Tasks</span>
+                </div>
+              );
+            })()}
           </div>
 
           <div className={styles.tasksArea}>
+            <div className={styles.tasksMain}>
             <div className={styles.tasksHdr}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                 <div className={styles.tasksTitle}>
@@ -2929,22 +2943,26 @@ const EventBoard: React.FC<EventBoardProps> = ({ externalId, onSelect, entityKin
 
             <div className={styles.stageCategoryList}>
               {(() => {
-                const todayStr = getTodayYMD();
-                const activeStageDeadlineStr = selectedEvent.stageDeadlines?.[activeStageId];
                 const grouped = groupTasksByCategoryId(stageTasks, taskCategories);
 
-                const renderTaskCard = (task: any, isFinished: boolean) => {
-                  const isTaskOverdue =
-                    !!activeStageDeadlineStr &&
-                    activeStageDeadlineStr < todayStr &&
-                    !isTaskFinishedStatus(task.status);
+                const renderTaskRow = (task: any, isFinished: boolean) => {
+                  // Legacy tasks store a plain-name owner; tasks assigned via the
+                  // detail panel instead populate assignees[] with an email.
+                  const fallbackAssignee =
+                    task.owner || (Array.isArray(task.assignees) ? task.assignees[0] : '') || '';
+                  let assigneeDisplay = fallbackAssignee;
+                  if (fallbackAssignee && !task.owner) {
+                    const member = findMemberByToken(fallbackAssignee, teamMembers);
+                    const resolved = displayMemberName(member?.email || fallbackAssignee, teamMembers);
+                    assigneeDisplay = resolved.includes('@') ? resolved.split('@')[0] : resolved;
+                  }
 
                   return (
-                    <StageBoardTaskCard
+                    <StageBoardTaskRow
                       key={task.id}
                       task={task}
-                      isTaskOverdue={isTaskOverdue}
                       isFinished={isFinished}
+                      assigneeDisplay={assigneeDisplay}
                       users={users}
                       onOpen={openTaskPanel}
                       onDelete={(id) =>
@@ -3035,18 +3053,107 @@ const EventBoard: React.FC<EventBoardProps> = ({ externalId, onSelect, entityKin
                             ))}
                           </select>
                         </div>
+                        <div className={styles.stageCategoryColumnLabels}>
+                          <span className={styles.priorityLabelCol}>Priority</span>
+                          <span className={styles.assigneeLabelCol}>Assignee</span>
+                          <span className={styles.statusLabelCol}>Status</span>
+                        </div>
                       </header>
 
-                      <div className={styles.kanbanBoard}>
-                        {sortedTasks.map((task) =>
-                          renderTaskCard(task, isTaskFinishedStatus(task.status))
-                        )}
+                      <div className={styles.stageCategoryTableWrap}>
+                        <div className={styles.stageCategoryTable} role="table">
+                          <div role="rowgroup">
+                            {sortedTasks.map((task) =>
+                              renderTaskRow(task, isTaskFinishedStatus(task.status))
+                            )}
+                          </div>
+                        </div>
                       </div>
                     </section>
                   );
                 });
               })()}
             </div>
+            </div>
+
+            {(() => {
+              const isMine = (t: any): boolean => {
+                const assignees = Array.isArray(t.assignees) ? t.assignees : [];
+                if (userEmail && assignees.some((a: any) => String(a).toLowerCase() === userEmail)) {
+                  return true;
+                }
+                if (t.owner) {
+                  if (String(t.owner).toLowerCase() === userEmail) return true;
+                  const m = findMemberByToken(String(t.owner), teamMembers);
+                  if (m?.email?.toLowerCase() === userEmail) return true;
+                }
+                return false;
+              };
+              const currentStageName =
+                stages.find((s) => String(s.id) === String(activeStageId))?.name || '';
+              const myTasks = stageTasks.filter(isMine);
+              const sorted = [...myTasks].sort(
+                (a, b) =>
+                  Number(isTaskFinishedStatus(a.status)) - Number(isTaskFinishedStatus(b.status))
+              );
+              const doneCount = myTasks.filter((t: any) => isTaskFinishedStatus(t.status)).length;
+
+              return (
+                <aside className={styles.myTasksPanel}>
+                  <button
+                    type="button"
+                    className={styles.myTasksHeader}
+                    onClick={() => setMyTasksCollapsed((c) => !c)}
+                    aria-expanded={!myTasksCollapsed}
+                  >
+                    <span className={styles.myTasksTitle}>
+                      My Tasks {doneCount}/{myTasks.length}
+                    </span>
+                    <span className={styles.myTasksChevron} aria-hidden>
+                      {myTasksCollapsed ? '▶' : '▼'}
+                    </span>
+                  </button>
+
+                  {!myTasksCollapsed && (
+                    <div className={styles.myTasksList}>
+                      {sorted.length === 0 ? (
+                        <p className={styles.myTasksEmpty}>
+                          No tasks assigned to you in this stage.
+                        </p>
+                      ) : (
+                        sorted.map((t: any) => {
+                          const done = isTaskFinishedStatus(t.status);
+                          return (
+                            <label
+                              key={t.id}
+                              className={`${styles.myTaskRow} ${done ? styles.myTaskRowDone : ''}`}
+                            >
+                              <input
+                                type="checkbox"
+                                className={styles.myTaskCheckbox}
+                                checked={done}
+                                disabled={governanceLocked}
+                                onChange={(e) =>
+                                  void handleUpdateTask(t.id, {
+                                    status: e.target.checked ? 'done' : 'todo',
+                                  })
+                                }
+                              />
+                              <span className={styles.myTaskText}>
+                                <span className={styles.myTaskTitle}>
+                                  {t.title || t.name || 'Untitled task'}
+                                </span>
+                                <span className={styles.myTaskStage}>{currentStageName}</span>
+                              </span>
+                            </label>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
+                </aside>
+              );
+            })()}
           </div>
         </div>
       )}

@@ -236,3 +236,178 @@
   border-color: var(--purple);
   color: var(--purple);
 }
+
+/* ---- Initiative detail: slim panel between the strip and the task columns ---- */
+/* Groups the strip + detail panel as one flex item so the collapsed panel adds no gap. */
+.momentumGroup {
+  display: flex;
+  flex-direction: column;
+}
+
+.initiativeDetailWrap {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.2s ease;
+}
+
+.initiativeDetailOpen {
+  max-height: 120px;
+}
+
+.initiativeDetail {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 14px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.initiativeDetailTop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.initiativeDetailName {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.initiativeDetailCounts {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text2);
+  white-space: nowrap;
+}
+
+.initiativeDetailSpacer {
+  flex: 1;
+}
+
+.initiativeDetailClose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg2);
+  color: var(--text2);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.initiativeDetailClose:hover {
+  background: var(--bg3);
+  color: var(--text);
+  border-color: var(--text3);
+}
+
+.initiativeDetailTrack {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--bg3);
+  overflow: hidden;
+}
+
+.initiativeDetailFill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.initiativeDetailBottom {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.initiativeDetailTasks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 14px;
+}
+
+.initiativeDetailTask {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.initiativeDetailTaskDot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.initiativeDetailTaskTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--text2);
+}
+
+.initiativeDetailMore {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text3);
+}
+
+.initiativeDetailEmpty {
+  font-size: 12px;
+  color: var(--text3);
+}
+
+.initiativeDetailAvatars {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.initiativeDetailAvatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid var(--bg2);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.initiativeDetailAvatarMore {
+  background: var(--bg3);
+  color: var(--text2);
+}
