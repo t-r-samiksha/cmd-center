@@ -195,20 +195,33 @@ const MonthlyBurningBanner: React.FC = () => {
               key={activeProblem.id}
               aria-live="polite"
             >
-              <h3 className={styles.problemTitle}>{activeProblem.title}</h3>
-              {activeProblem.description && (
-                <p className={styles.problemDesc}>{activeProblem.description}</p>
-              )}
-              {activeProblem.challenge && (
-                <p className={styles.problemMeta}>
-                  <span className={styles.metaLabel}>The Challenge:</span>{' '}
-                  {activeProblem.challenge}
-                </p>
-              )}
-              {activeProblem.reward && (
-                <p className={styles.problemReward}>
-                  <span className={styles.metaLabel}>Reward:</span> {activeProblem.reward}
-                </p>
+              <div className={styles.slideMain}>
+                <h3 className={styles.problemTitle}>{activeProblem.title}</h3>
+                {activeProblem.description && (
+                  <p className={styles.problemDesc} title={activeProblem.description}>
+                    {activeProblem.description}
+                  </p>
+                )}
+              </div>
+              {(activeProblem.challenge || activeProblem.reward) && (
+                <div className={styles.slideStats}>
+                  {activeProblem.challenge && (
+                    <div className={styles.statBox}>
+                      <span className={styles.statLabel}>The Challenge</span>
+                      <p className={styles.statValue} title={activeProblem.challenge}>
+                        {activeProblem.challenge}
+                      </p>
+                    </div>
+                  )}
+                  {activeProblem.reward && (
+                    <div className={styles.statBox}>
+                      <span className={styles.statLabel}>Reward</span>
+                      <p className={styles.statValue} title={activeProblem.reward}>
+                        {activeProblem.reward}
+                      </p>
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           </div>

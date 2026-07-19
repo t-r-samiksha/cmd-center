@@ -11,12 +11,12 @@ import {
   getAssigneeRankToday,
   getMomentumStreak,
   getTodayPointsLeaderboard,
-  normalizeMomentumStatus,
 } from '@/lib/taskMomentumStats';
 import { calendarToday } from '@/lib/taskDashboard';
 import { useOwnerInitiativeScope } from '@/lib/useOwnerInitiativeScope';
 import type { OwnerScopeItem } from '@/lib/ownerInitiativeScope';
 import { isSameInitiativeFilter, type InitiativeFilter } from '@/lib/initiativeFilter';
+import InitiativeHealthBadge from '@/components/InitiativeHealth/InitiativeHealthBadge';
 import TaskMyDayDrawer, { type DrawerTab } from './TaskMyDayDrawer';
 import styles from './TaskDailyProgress.module.css';
 
@@ -190,31 +190,18 @@ export default function TaskDailyProgress({
     );
   };
 
-  // Build the expand panel data from in-scope tasks only (open tasks + health counts).
-  const buildInitiativeDetail = (item: OwnerScopeItem) => {
-    let todo = 0;
-    let progress = 0;
-    let review = 0;
+  // Collect assignee tokens from the initiative's in-scope open tasks.
+  const collectAssigneeTokens = (item: OwnerScopeItem): string[] => {
     const tokens: string[] = [];
-    const pushToken = (t?: string) => {
+    const push = (t?: string) => {
       const v = (t || '').trim();
       if (v) tokens.push(v);
     };
     for (const task of item.openTasks || []) {
-      const s = normalizeMomentumStatus(task.status || 'todo');
-      if (s === 'progress') progress += 1;
-      else if (s === 'review') review += 1;
-      else todo += 1;
-      (task.assignees || []).forEach(pushToken);
-      pushToken(task.owner);
+      (task.assignees || []).forEach(push);
+      push(task.owner);
     }
-    const breakdown = [
-      { label: 'To Do', count: todo },
-      { label: 'In Progress', count: progress },
-      { label: 'In Review', count: review },
-      { label: 'Done', count: item.health.doneCount },
-    ].filter((b) => b.count > 0);
-    return { breakdown, done: item.health.doneCount, total: item.health.totalTasks, tokens };
+    return tokens;
   };
 
   const resolveAssignee = (token: string) => {
@@ -231,69 +218,100 @@ export default function TaskDailyProgress({
     };
   };
 
+  const TASK_PREVIEW_LIMIT = 6;
+
   const renderDetailPanel = (item: OwnerScopeItem) => {
     const accent = HEALTH_ACCENT[item.health.color] || 'var(--green, #0e8a62)';
-    const detail = buildInitiativeDetail(item);
-    const pct = detail.total > 0 ? Math.round((detail.done / detail.total) * 100) : 0;
+    const { openCount, doneCount, totalTasks } = item.health;
+    const pct = totalTasks > 0 ? Math.round((doneCount / totalTasks) * 100) : 0;
 
     const seen = new Set<string>();
     const assignees: ReturnType<typeof resolveAssignee>[] = [];
-    for (const token of detail.tokens) {
+    for (const token of collectAssigneeTokens(item)) {
       const a = resolveAssignee(token);
       if (seen.has(a.key)) continue;
       seen.add(a.key);
       assignees.push(a);
     }
-    const shown = assignees.slice(0, 8);
-    const extra = assignees.length - shown.length;
+    const shownAvatars = assignees.slice(0, 10);
+    const extraAvatars = assignees.length - shownAvatars.length;
+
+    const openTasks = item.openTasks || [];
+    const previewTasks = openTasks.slice(0, TASK_PREVIEW_LIMIT);
+    const hiddenTasks = Math.max(0, openTasks.length - previewTasks.length);
 
     return (
       <div className={styles.detailPanel}>
         <div className={styles.detailHeader}>
-          <span className={styles.detailName}>{item.label}</span>
-          <span className={styles.detailProgressText}>
-            {detail.done}/{detail.total} tasks done
-          </span>
+          <div className={styles.detailTitleWrap}>
+            <span className={styles.detailName}>{item.label}</span>
+            <span className={styles.detailRole}>{item.roleLabel}</span>
+          </div>
+          <div className={styles.detailHeaderRight}>
+            <InitiativeHealthBadge health={item.health} showOverdueTag={false} />
+            <button
+              type="button"
+              className={styles.detailClose}
+              onClick={() => onToggleInitiativeFilter(item)}
+              aria-label="Collapse initiative details"
+              title="Clear"
+            >
+              ×
+            </button>
+          </div>
         </div>
+
+        <div className={styles.detailSummary}>
+          {openCount} open · {doneCount}/{totalTasks} done
+        </div>
+
         <div className={styles.detailProgressTrack}>
           <div
             className={styles.detailProgressFill}
             style={{ width: `${pct}%`, background: accent }}
           />
         </div>
-        <div className={styles.detailBottom}>
-          <div className={styles.detailBreakdown}>
-            {detail.breakdown.map((b, i) => (
-              <span key={b.label} className={styles.breakdownItem}>
-                {i > 0 ? <span className={styles.breakdownSep}>·</span> : null}
-                <span className={styles.breakdownLabel}>{b.label}</span>
-                <span className={styles.breakdownCount}>{b.count}</span>
+
+        {previewTasks.length > 0 ? (
+          <ul className={styles.detailTaskList}>
+            {previewTasks.map((task) => (
+              <li key={task.id} className={styles.detailTaskItem}>
+                <span className={styles.detailTaskDot} style={{ background: accent }} />
+                <span className={styles.detailTaskTitle}>
+                  {task.title || task.name || 'Untitled task'}
+                </span>
+              </li>
+            ))}
+            {hiddenTasks > 0 ? (
+              <li className={styles.detailTaskMore}>
+                +{hiddenTasks} more open task{hiddenTasks === 1 ? '' : 's'}
+              </li>
+            ) : null}
+          </ul>
+        ) : null}
+
+        {shownAvatars.length > 0 ? (
+          <div className={styles.detailAvatars} aria-label="Assignees">
+            {shownAvatars.map((a) => (
+              <span
+                key={a.key}
+                className={styles.detailAvatar}
+                style={{
+                  background: a.avBg || 'var(--green-bg, #e6f5ef)',
+                  color: a.av || 'var(--green, #0e8a62)',
+                }}
+                title={a.name}
+              >
+                {a.initial}
               </span>
             ))}
+            {extraAvatars > 0 ? (
+              <span className={`${styles.detailAvatar} ${styles.detailAvatarMore}`}>
+                +{extraAvatars}
+              </span>
+            ) : null}
           </div>
-          {shown.length > 0 ? (
-            <div className={styles.detailAvatars} aria-label="Assignees">
-              {shown.map((a) => (
-                <span
-                  key={a.key}
-                  className={styles.detailAvatar}
-                  style={{
-                    background: a.avBg || 'var(--green-bg, #e6f5ef)',
-                    color: a.av || 'var(--green, #0e8a62)',
-                  }}
-                  title={a.name}
-                >
-                  {a.initial}
-                </span>
-              ))}
-              {extra > 0 ? (
-                <span className={`${styles.detailAvatar} ${styles.detailAvatarMore}`}>
-                  +{extra}
-                </span>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
+        ) : null}
       </div>
     );
   };

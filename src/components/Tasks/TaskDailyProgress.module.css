@@ -259,7 +259,7 @@
 }
 
 .detailOpen {
-  max-height: 260px;
+  max-height: 320px;
 }
 
 .detailPanel {
@@ -275,9 +275,16 @@
 
 .detailHeader {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
+}
+
+.detailTitleWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 .detailName {
@@ -285,21 +292,58 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 700;
   color: var(--text);
+  line-height: 1.2;
 }
 
-.detailProgressText {
+.detailRole {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text3);
+}
+
+.detailHeaderRight {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   flex-shrink: 0;
-  font-size: 11px;
+}
+
+.detailClose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg2);
+  color: var(--text2);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.detailClose:hover {
+  background: var(--bg3);
+  color: var(--text);
+  border-color: var(--text3);
+}
+
+.detailSummary {
+  font-size: 12px;
   font-weight: 600;
   color: var(--text2);
-  white-space: nowrap;
 }
 
 .detailProgressTrack {
-  height: 4px;
+  height: 6px;
   border-radius: 999px;
   background: var(--bg3);
   overflow: hidden;
@@ -311,49 +355,51 @@
   transition: width 0.3s ease;
 }
 
-.detailBottom {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+.detailTaskList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px 12px;
 }
 
-.detailBreakdown {
+.detailTaskItem {
   display: flex;
   align-items: center;
-  gap: 5px;
-  flex-wrap: wrap;
+  gap: 6px;
   min-width: 0;
-  font-size: 11px;
 }
 
-.breakdownItem {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+.detailTaskDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.detailTaskTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.breakdownSep {
-  color: var(--text3);
-}
-
-.breakdownLabel {
+  font-size: 12px;
   color: var(--text2);
-  font-weight: 600;
 }
 
-.breakdownCount {
-  color: var(--text);
-  font-weight: 700;
+.detailTaskMore {
+  grid-column: 1 / -1;
+  padding-top: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text3);
 }
 
 .detailAvatars {
   display: flex;
   align-items: center;
   gap: 4px;
-  flex-shrink: 0;
+  flex-wrap: wrap;
 }
 
 .detailAvatar {
