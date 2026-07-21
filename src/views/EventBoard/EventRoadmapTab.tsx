@@ -12,7 +12,7 @@ import type { TeamMember } from '@/lib/teamMemberUtils';
 import { findMemberByToken } from '@/lib/teamMemberUtils';
 import { useAvengersMode } from '@/lib/avengers-mode-context';
 import { getRoadmapStages } from '@/lib/eventStageProgress';
-import { countVisibleEventTasks, isMarketingTaskFinished } from '@/lib/eventTaskStats';
+import { isMarketingTaskFinished } from '@/lib/eventTaskStats';
 import {
   categoriesForStep,
   groupTasksByCategoryId,
@@ -62,18 +62,19 @@ const PHASE_COLORS = ['#6C5CE0', '#1E71C8', '#C13584', '#0E8A62', '#B8860B', '#C
 function categoryTag(name: string): { bg: string; color: string } {
   const n = (name || '').toLowerCase();
   if (n.includes('luma')) return { bg: '#FCE4EE', color: '#C13584' };
-  if (n.includes('event') || n.includes('host')) return { bg: '#E3F0FE', color: '#1E71C8' };
+  if (n.includes('host')) return { bg: '#FFF3E0', color: '#E65100' };
+  if (n.includes('event')) return { bg: '#E3F0FE', color: '#1E71C8' };
   if (/\bwa\b/.test(n) || n.includes('whatsapp')) return { bg: '#E8F5E9', color: '#2E7D32' };
   return { bg: '#EDEDF1', color: '#65646E' };
 }
 
-function bezier(a: { x: number; y: number }, b: { x: number; y: number }): string {
-  const dx = Math.max(40, (b.x - a.x) / 2);
-  return `M ${a.x} ${a.y} C ${a.x + dx} ${a.y}, ${b.x - dx} ${b.y}, ${b.x} ${b.y}`;
+/** Downward cubic-bezier path between two points. */
+function vbezier(a: { x: number; y: number }, b: { x: number; y: number }): string {
+  const dy = Math.max(18, (b.y - a.y) / 2);
+  return `M ${a.x} ${a.y} C ${a.x} ${a.y + dy}, ${b.x} ${b.y - dy}, ${b.x} ${b.y}`;
 }
 
 export default function EventRoadmapTab({
-  eventName,
   stages,
   initiativeTasks,
   selectedEvent,
@@ -92,8 +93,8 @@ export default function EventRoadmapTab({
   const roadmapStages = useMemo(() => getRoadmapStages(stages), [stages]);
 
   const innerRef = useRef<HTMLDivElement>(null);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const taskColRef = useRef<HTMLDivElement>(null);
+  const phaseRowRef = useRef<HTMLDivElement>(null);
+  const taskAreaRef = useRef<HTMLDivElement>(null);
   const phaseRefs = useRef<Record<string, HTMLElement | null>>({});
   const lastSerialized = useRef('');
   const [paths, setPaths] = useState<{ key: string; d: string; selected: boolean }[]>([]);
@@ -129,55 +130,47 @@ export default function EventRoadmapTab({
     [initiativeTasks]
   );
 
-  const overall = useMemo(
-    () => countVisibleEventTasks(initiativeTasks, stages),
-    [initiativeTasks, stages]
-  );
+  const overall = useMemo(() => {
+    let done = 0;
+    let total = 0;
+    for (const st of roadmapStages) {
+      const s = stageStats(st.id);
+      done += s.done;
+      total += s.total;
+    }
+    return { done, total };
+  }, [roadmapStages, stageStats]);
 
-  // ---- SVG connectors -------------------------------------------------------
+  // ---- SVG connector: selected phase card drops a curve DOWN to the task area ----
   const computeConnectors = useCallback(() => {
     const inner = innerRef.current;
-    const root = rootRef.current;
-    if (!inner || !root) return;
-    const ir = inner.getBoundingClientRect();
-    const rel = (el: HTMLElement, side: 'left' | 'right') => {
-      const r = el.getBoundingClientRect();
-      return {
-        x: (side === 'right' ? r.right : r.left) - ir.left,
-        y: r.top + r.height / 2 - ir.top,
-      };
-    };
-    const rootPt = rel(root, 'right');
-    const next: { key: string; d: string; selected: boolean }[] = [];
-    for (const st of roadmapStages) {
-      const el = phaseRefs.current[String(st.id)];
-      if (!el) continue;
-      next.push({
-        key: `root-${st.id}`,
-        d: bezier(rootPt, rel(el, 'left')),
-        selected: viewMode === 'all' || String(st.id) === String(selectedPhaseId),
-      });
-    }
-    if (viewMode === 'single' && selectedPhaseId != null) {
-      const selEl = phaseRefs.current[String(selectedPhaseId)];
-      const taskEl = taskColRef.current;
-      if (selEl && taskEl) {
-        next.push({
-          key: 'phase-task',
-          d: bezier(rel(selEl, 'right'), rel(taskEl, 'left')),
-          selected: true,
-        });
+    if (!inner) return;
+    if (viewMode !== 'single' || selectedPhaseId == null) {
+      if (lastSerialized.current !== '[]') {
+        lastSerialized.current = '[]';
+        setPaths([]);
       }
+      return;
     }
+    const node = phaseRefs.current[String(selectedPhaseId)];
+    const taskEl = taskAreaRef.current;
+    if (!node || !taskEl) return;
+    const ir = inner.getBoundingClientRect();
+    const nr = node.getBoundingClientRect();
+    const tr = taskEl.getBoundingClientRect();
+    const ax = nr.left + nr.width / 2 - ir.left;
+    const ay = nr.bottom - ir.top;
+    const by = tr.top - ir.top;
+    const next = [{ key: 'sel', d: vbezier({ x: ax, y: ay }, { x: ax, y: by }), selected: true }];
     const serialized = JSON.stringify(next);
     if (serialized === lastSerialized.current) return;
     lastSerialized.current = serialized;
     setPaths(next);
-  }, [roadmapStages, selectedPhaseId, viewMode]);
+  }, [viewMode, selectedPhaseId]);
 
   useLayoutEffect(() => {
     computeConnectors();
-    // A second pass after layout/fonts settle keeps the curves aligned.
+    // A second pass after layout/fonts settle keeps the curve aligned.
     const raf = requestAnimationFrame(computeConnectors);
     const t = window.setTimeout(computeConnectors, 120);
     return () => {
@@ -187,9 +180,13 @@ export default function EventRoadmapTab({
   }, [computeConnectors, initiativeTasks]);
 
   useEffect(() => {
-    const onResize = () => computeConnectors();
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    const onChange = () => computeConnectors();
+    window.addEventListener('resize', onChange);
+    window.addEventListener('scroll', onChange, true);
+    return () => {
+      window.removeEventListener('resize', onChange);
+      window.removeEventListener('scroll', onChange, true);
+    };
   }, [computeConnectors]);
 
   // ---- Status dropdown close-on-outside ------------------------------------
@@ -216,7 +213,7 @@ export default function EventRoadmapTab({
     [roadmapStages, selectedPhaseId]
   );
 
-  // Group + sort a stage's tasks — reused for both single-phase and all-tasks views.
+  // Group + sort a stage's tasks — reused for single-phase and all-tasks views.
   const buildGroups = useCallback(
     (stage: any) => {
       const stageTasks = (initiativeTasks || []).filter(
@@ -286,7 +283,7 @@ export default function EventRoadmapTab({
             return (
               <div
                 key={task.id}
-                className={`${styles.taskRow} ${done ? styles.taskRowDone : ''}`}
+                className={`${styles.taskCard} ${done ? styles.taskCardDone : ''}`}
               >
                 <span
                   className={styles.categoryTag}
@@ -354,89 +351,40 @@ export default function EventRoadmapTab({
     );
   };
 
-  // Compact single-line row for the side-by-side "all tasks" board columns.
-  const renderBoardRow = (task: any, categoryName: string, keyId: string) => {
-    const done = isMarketingTaskFinished(task.status);
-    const tag = categoryTag(categoryName);
-    const assignee = resolveAssignee(
-      task.owner || (Array.isArray(task.assignees) ? task.assignees[0] : '')
-    );
-    const meta = statusMeta(task.status);
-    const menuOpen = openStatusTaskId === task.id;
+  const renderPhaseNode = (stage: any, idx: number) => {
+    const stats = stageStats(stage.id);
+    const color = PHASE_COLORS[idx % PHASE_COLORS.length];
+    const isSelected =
+      viewMode === 'single' && String(selectedPhaseId) === String(stage.id);
     return (
-      <div key={keyId} className={`${styles.bRow} ${done ? styles.bRowDone : ''}`}>
-        <span
-          className={styles.bTag}
-          style={{ background: tag.bg, color: tag.color }}
-          title={categoryName}
-        >
-          {categoryName}
+      <button
+        key={stage.id}
+        type="button"
+        ref={(el) => {
+          phaseRefs.current[String(stage.id)] = el;
+        }}
+        className={`${styles.phaseNode} ${isSelected ? styles.phaseNodeSelected : ''}`}
+        onClick={() => handleSelectPhase(stage.id)}
+      >
+        <span className={styles.phaseNodeIcon} style={{ background: `${color}26`, color }}>
+          {stage.icon as React.ReactNode}
         </span>
-        <button
-          type="button"
-          className={`${styles.bTitle} ${done ? styles.bTitleDone : ''}`}
-          onClick={() => onOpenTask(task.id)}
-          title={task.title || task.name || 'Untitled task'}
-        >
-          {task.title || task.name || 'Untitled task'}
-        </button>
-        <button
-          type="button"
-          className={styles.bAvatar}
-          style={{
-            background: assignee?.avBg || 'var(--roadmap-purple-light)',
-            color: assignee?.av || 'var(--roadmap-purple)',
-          }}
-          onClick={() => onOpenTask(task.id)}
-          title={assignee?.name || 'Unassigned'}
-        >
-          {assignee?.initial || '?'}
-        </button>
-        <div className={styles.statusWrap} data-status-menu>
-          <button
-            type="button"
-            className={styles.bStatus}
-            onClick={() => setOpenStatusTaskId(menuOpen ? null : task.id)}
-            title={`Status: ${meta.label}`}
-            aria-label={`Status: ${meta.label}`}
-          >
-            <span className={styles.statusDot} style={{ background: meta.dot }} />
-            <span className={styles.bStatusCaret}>▾</span>
-          </button>
-          {menuOpen ? (
-            <div className={styles.statusMenu} role="listbox">
-              {STATUS_OPTIONS.map((opt) => {
-                const om = statusMeta(opt);
-                return (
-                  <button
-                    key={opt}
-                    type="button"
-                    className={styles.statusOption}
-                    onClick={() => updateStatus(task.id, opt)}
-                  >
-                    <span className={styles.statusDot} style={{ background: om.dot }} />
-                    {opt}
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
-        </div>
-      </div>
+        <span className={styles.phaseNodeTitle}>{stage.name}</span>
+        <span className={styles.phaseNodeMeta}>
+          {stats.done}/{stats.total} · {stats.pct}%
+        </span>
+        <span className={styles.phaseNodeTrack}>
+          <span
+            className={styles.phaseNodeFill}
+            style={{ width: `${stats.pct}%`, background: color }}
+          />
+        </span>
+      </button>
     );
   };
 
   return (
     <div className={styles.roadmap}>
-      <header className={styles.topbar}>
-        <div>
-          <h2 className={styles.topbarTitle}>Event Roadmap</h2>
-          <p className={styles.topbarSub}>
-            {overall.finished} of {overall.total} tasks complete
-          </p>
-        </div>
-      </header>
-
       <div className={styles.canvas}>
         <div className={styles.canvasInner} ref={innerRef}>
           <svg className={styles.connectors} aria-hidden>
@@ -450,107 +398,49 @@ export default function EventRoadmapTab({
             ))}
           </svg>
 
-          {/* Column 1 — Root node */}
-          <div className={styles.col1}>
-            <div className={styles.rootNode} ref={rootRef}>
-              <span className={styles.rootEr}>ER</span>
-              <span className={styles.rootCount}>
-                {overall.finished}/{overall.total}
-              </span>
-            </div>
-            <div className={styles.rootLabel}>
-              <span className={styles.rootName} title={eventName}>
-                {eventName || 'Untitled event'}
-              </span>
-              <span className={styles.rootMeta}>{overall.total} tasks total</span>
-            </div>
-          </div>
-
-          {/* Column 2 — Phase nodes */}
-          <div className={styles.col2}>
+          {/* ROW 1 — horizontal phase row + View all toggle */}
+          <div className={styles.topBar}>
             <button
               type="button"
               className={`${styles.viewAllBtn} ${viewMode === 'all' ? styles.viewAllBtnActive : ''}`}
               onClick={() => setViewMode((m) => (m === 'all' ? 'single' : 'all'))}
             >
-              {viewMode === 'all' ? '← Back to single phase' : 'View all tasks'}
+              {viewMode === 'all' ? '← Single phase' : 'View all tasks'}
             </button>
-            {roadmapStages.map((stage: any, idx: number) => {
-              const stats = stageStats(stage.id);
-              const color = PHASE_COLORS[idx % PHASE_COLORS.length];
-              const isSelected =
-                viewMode === 'all' || String(selectedPhaseId) === String(stage.id);
-              return (
-                <button
-                  key={stage.id}
-                  type="button"
-                  ref={(el) => {
-                    phaseRefs.current[String(stage.id)] = el;
-                  }}
-                  className={`${styles.phaseCard} ${isSelected ? styles.phaseCardSelected : ''}`}
-                  onClick={() => handleSelectPhase(stage.id)}
-                >
-                  <span
-                    className={styles.phaseIcon}
-                    style={{ background: `${color}1A`, color }}
-                  >
-                    {stage.icon as React.ReactNode}
-                  </span>
-                  <span className={styles.phaseBody}>
-                    <span className={styles.phaseTitle}>{stage.name}</span>
-                    <span className={styles.phaseMeta}>
-                      {stats.done}/{stats.total} tasks · {stats.pct}%
-                    </span>
-                    <span className={styles.phaseTrack}>
-                      <span
-                        className={styles.phaseFill}
-                        style={{ width: `${stats.pct}%`, background: color }}
-                      />
-                    </span>
-                  </span>
-                  <span className={`${styles.phaseArrow} ${isSelected ? styles.phaseArrowOpen : ''}`}>
-                    ▶
-                  </span>
-                </button>
-              );
-            })}
           </div>
 
-          {/* Column 3 — Task list */}
-          <div className={styles.col3} ref={taskColRef}>
+          <div className={styles.phaseRow} ref={phaseRowRef} onScroll={() => computeConnectors()}>
+            {roadmapStages.map((stage: any, idx: number) => renderPhaseNode(stage, idx))}
+          </div>
+
+          {/* ROW 2 — task area (fills remaining height) */}
+          <div className={styles.taskArea} ref={taskAreaRef}>
             {viewMode === 'all' ? (
-              <div className={styles.board}>
-                {roadmapStages.map((stage: any, idx: number) => {
+              <div className={styles.taskPanel}>
+                <div className={styles.taskPanelHeader}>
+                  <span className={styles.taskPanelTitle}>All tasks</span>
+                  <span className={styles.taskPanelCount}>
+                    {overall.done}/{overall.total} tasks complete
+                  </span>
+                </div>
+                {roadmapStages.map((stage: any) => {
+                  const groups = buildGroups(stage);
                   const stats = stageStats(stage.id);
-                  const color = PHASE_COLORS[idx % PHASE_COLORS.length];
-                  const rows = buildGroups(stage).flatMap((group: any) =>
-                    group.tasks.map((task: any) => ({ task, categoryName: group.name }))
-                  );
                   return (
-                    <div key={stage.id} className={styles.boardCol}>
-                      <header className={styles.boardColHeader} style={{ borderTopColor: color }}>
-                        <span
-                          className={styles.boardColIcon}
-                          style={{ background: `${color}1A`, color }}
-                        >
-                          {stage.icon as React.ReactNode}
-                        </span>
-                        <span className={styles.boardColTitle} title={stage.name}>
-                          {stage.name}
-                        </span>
-                        <span className={styles.boardColCount}>
-                          {stats.done}/{stats.total}
+                    <div key={stage.id} className={styles.phaseSection}>
+                      <header className={styles.phaseSectionHeader}>
+                        <span className={styles.phaseSectionTitle}>{stage.name}</span>
+                        <span className={styles.phaseSectionMeta}>
+                          {stats.done}/{stats.total} · {stats.pct}%
                         </span>
                       </header>
-                      <div className={styles.boardColBody}>
-                        {rows.length === 0 ? (
-                          <p className={styles.emptyTasks}>No tasks.</p>
-                        ) : (
-                          rows.map((r: any) =>
-                            renderBoardRow(r.task, r.categoryName, r.task.id)
-                          )
-                        )}
-                      </div>
+                      {groups.length === 0 ? (
+                        <p className={styles.emptyInline}>No tasks in this phase.</p>
+                      ) : (
+                        groups.map((group: any) =>
+                          renderTaskGroup(group, `${stage.id}:${group.categoryId}`)
+                        )
+                      )}
                     </div>
                   );
                 })}
@@ -559,29 +449,29 @@ export default function EventRoadmapTab({
               <div className={styles.taskPanel}>
                 <div className={styles.taskPanelHeader}>
                   <span className={styles.taskPanelTitle}>{selectedStage.name}</span>
-                  <div className={styles.taskPanelHeaderRight}>
-                    <span className={styles.taskPanelCount}>
-                      {selectedStats.done}/{selectedStats.total} tasks complete
-                    </span>
+                  <span className={styles.taskPanelCount}>
+                    {selectedStats.done}/{selectedStats.total} tasks complete
+                  </span>
+                </div>
+
+                {selectedGroups.length === 0 ? (
+                  <div className={styles.emptyState}>
+                    <p className={styles.emptyStateText}>No tasks in this phase yet</p>
                     <button
                       type="button"
                       className={styles.addTaskBtn}
                       onClick={onAddTask}
                       disabled={governanceLocked}
                     >
-                      + Add
+                      + Add Task
                     </button>
                   </div>
-                </div>
-
-                {selectedGroups.length === 0 ? (
-                  <p className={styles.emptyTasks}>No tasks in this phase yet.</p>
                 ) : (
                   selectedGroups.map((group: any) => renderTaskGroup(group, group.categoryId))
                 )}
               </div>
             ) : (
-              <div className={styles.placeholder}>Click a phase to see its tasks</div>
+              <div className={styles.placeholder}>Select a phase above to see its tasks</div>
             )}
           </div>
         </div>
