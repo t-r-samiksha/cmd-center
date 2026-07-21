@@ -94,6 +94,7 @@ import {
 import GovernanceConfirmModal from '@/components/Modals/GovernanceConfirmModal';
 import MultiSelectDropdown from '@/components/MultiSelectDropdown/MultiSelectDropdown';
 import SelectDropdown from '@/components/MultiSelectDropdown/SelectDropdown';
+import EventRoadmapTab from './EventRoadmapTab';
 
 const getResourceIcon = (url: string) => {
   const lowUrl = url.toLowerCase();
@@ -2722,7 +2723,23 @@ const EventBoard: React.FC<EventBoardProps> = ({ externalId, onSelect, entityKin
         </div>
       )}
 
-      {activeTab === 'tasks' && (
+      {activeTab === 'tasks' && selectedEvent && (
+        <EventRoadmapTab
+          eventName={selectedEvent.name}
+          stages={stages}
+          initiativeTasks={initiativeTasks}
+          selectedEvent={selectedEvent}
+          teamMembers={teamMembers}
+          selectedStageId={activeStageId}
+          onSelectStage={setActiveStageId}
+          onOpenTask={openTaskPanel}
+          onUpdateTask={handleUpdateTask}
+          onAddTask={() => setCreateTaskOpen(true)}
+          governanceLocked={governanceLocked}
+        />
+      )}
+
+      {false && activeTab === 'tasks' && (
         <div className={styles.tasksTabContainer}>
           <div className={styles.stageTimelineStrip}>
             {(() => {
