@@ -5,83 +5,53 @@
   --roadmap-ink: #2a2a2e;
   --roadmap-sub: #8b8a92;
   --roadmap-purple: #6c5ce0;
-  --roadmap-purple-dark: #5947c4;
-  --roadmap-purple-light: #efecfc;
+  --roadmap-purple-light: #f7f6fb;
   --roadmap-line: #e7e3d8;
   --roadmap-done-bg: #e6f4ea;
-  --roadmap-done-line: #bfe3c9;
-  --roadmap-connector: #dad5c8;
+  --roadmap-done-br: #bfe3c9;
   --roadmap-shadow: 0 4px 18px rgba(40, 35, 20, 0.06);
   --roadmap-shadow-lg: 0 12px 40px rgba(30, 25, 15, 0.14);
 
   display: flex;
   flex-direction: column;
   min-height: 0;
+  height: 100%;
   border-radius: 14px;
   overflow: hidden;
   border: 1px solid var(--roadmap-line);
   background: var(--roadmap-bg);
 }
 
-.canvas {
-  flex: 1;
-  min-height: 480px;
-  max-height: calc(100vh - 210px);
+/* ---- Toolbar ---- */
+.toolbar {
   display: flex;
-  overflow: hidden;
-  background: var(--roadmap-bg);
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 36px;
+  flex-shrink: 0;
+  padding: 0 14px;
+  background: var(--roadmap-panel);
+  border-bottom: 1px solid var(--roadmap-line);
 }
 
-/* Two rows: phase row (top) + task area (fills the rest). */
-.canvasInner {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-/* ---- Connector layer (absolute, over the gap between the rows) ---- */
-.connectors {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 0;
-}
-
-.connector {
-  stroke: var(--roadmap-connector);
-  stroke-width: 1.6;
-}
-
-.connectorSelected {
-  stroke: var(--roadmap-purple);
-  stroke-width: 2;
-}
-
-/* ---- "View all tasks" toggle (top-right, above the row) ---- */
-.topBar {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  justify-content: flex-end;
-  padding: 12px 16px 0;
+.toolbarProgress {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--roadmap-sub);
 }
 
 .viewAllBtn {
-  padding: 4px 10px;
+  padding: 5px 12px;
   border-radius: 999px;
-  border: 1.5px solid var(--roadmap-purple);
-  background: var(--roadmap-panel);
-  color: var(--roadmap-purple);
+  border: 1px solid var(--roadmap-purple);
+  background: transparent;
   font-family: inherit;
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 700;
+  color: var(--roadmap-purple);
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
 .viewAllBtn:hover {
@@ -93,240 +63,234 @@
   color: #fff;
 }
 
-.viewAllBtnActive:hover {
-  background: var(--roadmap-purple-dark);
-}
-
-/* ---- ROW 1 — horizontal phase cards ---- */
-.phaseRow {
+/* ---- Canvas ---- */
+/* min-height guarantees a real height even if the parent chain doesn't hand
+   this component a definite height (otherwise flex:1 collapses to 0). */
+.canvasWrap {
   position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: stretch;
-  gap: 8px;
-  padding: 12px 16px 8px;
-  overflow-x: auto;
-  scrollbar-width: thin;
+  flex: 1 1 auto;
+  min-height: 560px;
+  overflow: hidden;
 }
 
-.phaseNode {
-  flex-shrink: 0;
-  width: 200px;
+/* Absolute-fill the wrap so the mindmap gets a definite pixel height to
+   measure (avoids the percentage-height resolution gotcha). */
+.canvas {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+.mindmap {
+  position: relative;
+  flex: 0 0 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--roadmap-bg);
+  transition: flex-basis 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.canvasSplit .mindmap {
+  flex-basis: 45%;
+}
+
+.connectors {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ---- Center label (plain text) ---- */
+.centerLabel {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 2;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px 12px;
-  border-radius: 14px;
-  border: 1.5px solid var(--roadmap-line);
-  background: var(--roadmap-panel);
-  box-shadow: var(--roadmap-shadow);
-  cursor: pointer;
-  text-align: left;
-  font-family: inherit;
-  transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s;
-}
-
-.phaseNode:hover {
-  transform: translateY(-1px);
-  border-color: #d9d3f5;
-  box-shadow: 0 8px 26px rgba(40, 35, 20, 0.1);
-}
-
-.phaseNodeSelected {
-  border-color: var(--roadmap-purple);
-  box-shadow: 0 0 0 3px var(--roadmap-purple-light), var(--roadmap-shadow);
-}
-
-.phaseNodeSelected:hover {
-  border-color: var(--roadmap-purple);
-  box-shadow: 0 0 0 3px var(--roadmap-purple-light), 0 8px 26px rgba(40, 35, 20, 0.1);
-}
-
-.phaseNodeIcon {
-  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  font-size: 14px;
-  flex-shrink: 0;
+  gap: 3px;
+  text-align: center;
+  pointer-events: none;
 }
 
-.phaseNodeTitle {
-  font-size: 12px;
+.centerName {
+  font-size: 15px;
   font-weight: 800;
   color: var(--roadmap-ink);
-  line-height: 1.3;
+  white-space: nowrap;
 }
 
-.phaseNodeMeta {
-  font-size: 10px;
-  font-weight: 600;
+.centerDate {
+  font-size: 11px;
   color: var(--roadmap-sub);
 }
 
-.phaseNodeTrack {
-  margin-top: auto;
+.centerPill {
+  margin-top: 1px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--roadmap-purple);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+/* ---- Phase nodes ---- */
+.phaseNode {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+  box-sizing: border-box;
+  min-width: 130px;
+  max-width: 160px;
+  padding: 10px 14px;
+  border: 2px solid var(--roadmap-purple);
+  border-radius: 12px;
+  background: var(--roadmap-panel);
+  box-shadow: var(--roadmap-shadow);
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.phaseNode:hover {
+  transform: translate(-50%, -50%) scale(1.04);
+  box-shadow: 0 10px 30px rgba(40, 35, 20, 0.16);
+}
+
+.phaseNodeSelected {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--roadmap-phase) 30%, transparent),
+    var(--roadmap-shadow);
+}
+
+.phaseNodeSelected:hover {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--roadmap-phase) 30%, transparent),
+    0 10px 30px rgba(40, 35, 20, 0.16);
+}
+
+.phaseName {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--roadmap-ink);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.phaseMeta {
+  margin-top: 3px;
+  font-size: 10px;
+  color: var(--roadmap-sub);
+}
+
+.phaseBar {
+  margin-top: 6px;
   height: 3px;
-  border-radius: 6px;
+  width: 100%;
+  border-radius: 3px;
   background: var(--roadmap-line);
   overflow: hidden;
 }
 
-.phaseNodeFill {
-  display: block;
+.phaseBarFill {
   height: 100%;
-  border-radius: 6px;
+  border-radius: 3px;
   transition: width 0.3s ease;
 }
 
-/* ---- ROW 2 — task area (fills remaining height) ---- */
-.taskArea {
-  position: relative;
-  z-index: 1;
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  margin: 0 16px 16px;
+/* ---- Task panel (State 2) ---- */
+.panel {
+  flex: 0 0 0%;
+  height: 100%;
+  overflow: hidden;
+  transition: flex-basis 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.placeholder {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 40px;
-  border: 1px solid var(--roadmap-line);
-  border-radius: 14px;
-  background: var(--roadmap-panel);
-  box-shadow: var(--roadmap-shadow);
-  color: var(--roadmap-sub);
-  font-size: 13px;
-  font-weight: 600;
+.canvasSplit .panel {
+  flex-basis: 55%;
 }
 
-.taskPanel {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 12px 16px;
-  border-radius: 14px;
-  border: 1px solid var(--roadmap-line);
+.panelInner {
+  width: 100%;
+  height: 100%;
+  padding: 20px;
+  border-left: 1px solid var(--roadmap-line);
   background: var(--roadmap-panel);
-  box-shadow: var(--roadmap-shadow);
   overflow-y: auto;
 }
 
-.taskPanelHeader {
+.panelHeader {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  align-items: flex-start;
   gap: 12px;
-  flex-shrink: 0;
+  margin-bottom: 16px;
 }
 
-.taskPanelTitle {
-  font-size: 14px;
+.panelTitleWrap {
+  flex: 1;
+  min-width: 0;
+  padding-left: 10px;
+  border-left: 4px solid var(--roadmap-purple);
+}
+
+.panelTitle {
+  display: block;
+  font-size: 17px;
   font-weight: 800;
-  color: var(--roadmap-ink);
+  line-height: 1.25;
 }
 
-.taskPanelCount {
+.panelSub {
+  display: block;
+  margin-top: 2px;
   font-size: 11px;
-  font-weight: 700;
   color: var(--roadmap-sub);
 }
 
-.emptyState {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
+.panelClose {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 14px;
-}
-
-.emptyStateText {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 1px solid var(--roadmap-line);
+  border-radius: 50%;
+  background: var(--roadmap-panel);
   color: var(--roadmap-sub);
-}
-
-.emptyInline {
-  margin: 0;
-  padding: 4px 2px;
-  font-size: 12px;
-  color: var(--roadmap-sub);
-}
-
-.addTaskBtn {
-  padding: 8px 16px;
-  border-radius: 999px;
-  border: 1.5px solid var(--roadmap-purple);
-  background: var(--roadmap-purple);
-  color: #fff;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 18px;
+  line-height: 1;
   cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
-.addTaskBtn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* ---- All-tasks: stacked phase sections ---- */
-.phaseSection {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.phaseSectionHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 6px 12px;
-  border-radius: 10px;
+.panelClose:hover {
   background: var(--roadmap-purple-light);
-}
-
-.phaseSectionTitle {
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--roadmap-purple-dark);
-}
-
-.phaseSectionMeta {
-  font-size: 11px;
-  font-weight: 700;
   color: var(--roadmap-purple);
 }
 
-/* ---- Category groups + task cards ---- */
-.taskGroup {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+/* ---- Category groups ---- */
+.group {
+  margin-bottom: 16px;
 }
 
-.taskGroupHeader {
+.groupLabelRow {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  margin-bottom: 8px;
 }
 
-.taskGroupLabel {
-  font-size: 10.5px;
-  font-weight: 800;
+.groupLabel {
+  font-size: 10px;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.8px;
+  letter-spacing: 0.08em;
   color: var(--roadmap-sub);
 }
 
@@ -334,81 +298,72 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 10px 3px 3px;
-  border-radius: 999px;
-  background: #f7f6fb;
+  margin-left: auto;
+  padding: 2px 8px 2px 2px;
+  border-radius: 20px;
+  background: var(--roadmap-purple-light);
+  font-size: 11px;
 }
 
-.ownerAvatar,
-.assigneeAvatar {
+.ownerChipAvatar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
-  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 800;
   line-height: 1;
 }
 
-.ownerName {
-  font-size: 11px;
-  font-weight: 700;
+.ownerChipName {
+  font-weight: 600;
   color: var(--roadmap-ink);
 }
 
-.taskRows {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
+/* ---- Task cards ---- */
 .taskCard {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 12px;
-  border-radius: 12px;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 7px;
   border: 1px solid var(--roadmap-line);
+  border-radius: 10px;
   background: var(--roadmap-panel);
-  box-shadow: 0 1px 3px rgba(30, 25, 15, 0.03);
-  transition: box-shadow 0.15s, border-color 0.15s;
+  box-shadow: 0 1px 3px rgba(30, 25, 15, 0.04);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .taskCard:hover {
   border-color: #d9d3f5;
-  box-shadow: 0 4px 16px rgba(30, 25, 15, 0.08);
+  box-shadow: 0 3px 10px rgba(30, 25, 15, 0.08);
 }
 
 .taskCardDone {
   background: var(--roadmap-done-bg);
-  border-color: var(--roadmap-done-line);
+  border-color: var(--roadmap-done-br);
 }
 
-.categoryTag {
+.statusDot {
+  width: 8px;
+  height: 8px;
   flex-shrink: 0;
-  padding: 3px 7px;
-  border-radius: 999px;
-  font-size: 10px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
-  white-space: nowrap;
+  border-radius: 50%;
 }
 
 .taskTitle {
   flex: 1;
   min-width: 0;
-  text-align: left;
   border: none;
   background: none;
   padding: 0;
   font-family: inherit;
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--roadmap-ink);
+  text-align: left;
   cursor: pointer;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -422,12 +377,19 @@
 .taskTitleDone {
   text-decoration: line-through;
   color: var(--roadmap-sub);
-  font-weight: 500;
 }
 
 .assigneeAvatar {
-  border: none;
-  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
 }
 
 /* ---- Status dropdown ---- */
@@ -436,13 +398,13 @@
   flex-shrink: 0;
 }
 
-.statusBtn {
+.statusPill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 10px;
-  border-radius: 999px;
+  padding: 5px 9px;
   border: 1px solid var(--roadmap-line);
+  border-radius: 999px;
   background: var(--roadmap-panel);
   font-family: inherit;
   font-size: 11px;
@@ -452,22 +414,18 @@
   white-space: nowrap;
 }
 
-.statusBtn:hover {
-  border-color: var(--roadmap-purple);
+.statusPill:hover {
+  border-color: #d9d3f5;
 }
 
-.statusDot {
+.statusPillDot {
   width: 8px;
   height: 8px;
-  border-radius: 50%;
   flex-shrink: 0;
+  border-radius: 50%;
 }
 
-.statusLabel {
-  min-width: 62px;
-}
-
-.statusCaret {
+.statusPillCaret {
   font-size: 9px;
   color: var(--roadmap-sub);
 }
@@ -476,10 +434,10 @@
   position: absolute;
   top: calc(100% + 4px);
   right: 0;
-  z-index: 20;
+  z-index: 50;
   display: flex;
   flex-direction: column;
-  min-width: 152px;
+  min-width: 150px;
   padding: 4px;
   border-radius: 10px;
   border: 1px solid var(--roadmap-line);
@@ -501,27 +459,126 @@
   color: var(--roadmap-ink);
   cursor: pointer;
   text-align: left;
+  white-space: nowrap;
 }
 
 .statusOption:hover {
   background: var(--roadmap-purple-light);
 }
 
-/* ---- Responsive: below 900px hide connectors ---- */
-@media (max-width: 900px) {
-  .connectors {
-    display: none;
-  }
+.statusOptionDot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
 
-  .topBar {
-    padding: 12px 16px 0;
-  }
+/* ---- Empty state ---- */
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 40px 16px;
+  text-align: center;
+}
 
-  .phaseRow {
-    padding: 12px 16px;
-  }
+.emptyText {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--roadmap-sub);
+}
 
-  .taskArea {
-    margin: 0 16px 16px;
+.addBtn {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 10px;
+  background: var(--roadmap-purple);
+  color: #fff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: filter 0.15s ease;
+}
+
+.addBtn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.addBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ---- View all overlay (State 3) ---- */
+.allOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  padding: 52px 24px 24px;
+  background: var(--roadmap-panel);
+  overflow-y: auto;
+  animation: roadmapFadeIn 0.25s ease;
+}
+
+@keyframes roadmapFadeIn {
+  from {
+    opacity: 0;
   }
+  to {
+    opacity: 1;
+  }
+}
+
+.allBack {
+  position: absolute;
+  top: 14px;
+  left: 20px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--roadmap-line);
+  background: var(--roadmap-panel);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--roadmap-sub);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.allBack:hover {
+  color: var(--roadmap-ink);
+  border-color: var(--roadmap-sub);
+}
+
+.allSection {
+  max-width: 760px;
+  margin: 0 auto 20px;
+}
+
+.allSectionHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  margin-bottom: 10px;
+}
+
+.allSectionName {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.allSectionCount {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--roadmap-sub);
+}
+
+.allSectionBody {
+  padding: 0 2px;
 }

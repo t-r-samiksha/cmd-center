@@ -1,13 +1,6 @@
 'use client';
 
-import React, {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { TeamMember } from '@/lib/teamMemberUtils';
 import { findMemberByToken } from '@/lib/teamMemberUtils';
 import { useAvengersMode } from '@/lib/avengers-mode-context';
@@ -29,7 +22,7 @@ interface EventRoadmapTabProps {
   initiativeTasks: any[];
   selectedEvent: any;
   teamMembers: TeamMember[];
-  /** Parent's active stage — used to sync the create-task modal target. */
+  /** Parent's active stage — kept for API compatibility. */
   selectedStageId: string | number;
   onSelectStage: (id: string | number) => void;
   onOpenTask: (taskId: string) => void;
@@ -40,41 +33,78 @@ interface EventRoadmapTabProps {
 
 const STATUS_OPTIONS = ['To do', 'In progress', 'In Review', 'Done', 'Skipped'] as const;
 
-const STATUS_META: Record<string, { dot: string; label: string }> = {
-  'to do': { dot: '#8B8A92', label: 'To do' },
-  todo: { dot: '#8B8A92', label: 'To do' },
-  'in progress': { dot: '#B8860B', label: 'In progress' },
-  progress: { dot: '#B8860B', label: 'In progress' },
-  'in review': { dot: '#6C5CE0', label: 'In Review' },
-  review: { dot: '#6C5CE0', label: 'In Review' },
-  done: { dot: '#2E7D32', label: 'Done' },
-  completed: { dot: '#2E7D32', label: 'Done' },
-  skipped: { dot: '#8B8A92', label: 'Skipped' },
+/** Phase color by (normalized) stage name, with an index-based fallback. */
+const PHASE_COLOR_BY_NAME: Record<string, string> = {
+  'planning & setup': '#6C5CE0',
+  'initial promotions': '#38a565',
+  'final reminders': '#9b59b6',
+  'during event': '#e0536a',
+  'post-event': '#e0a13f',
+  'post marketing': '#3f8fe0',
 };
+const PHASE_COLORS = ['#6C5CE0', '#38a565', '#9b59b6', '#e0536a', '#e0a13f', '#3f8fe0'];
 
-function statusMeta(status?: string): { dot: string; label: string } {
+// Status → dot color (State-2 palette from the spec).
+const STATUS_COLORS: Record<string, string> = {
+  todo: '#C0C0C0',
+  progress: '#3f8fe0',
+  review: '#e0a13f',
+  done: '#38a565',
+  skipped: '#e0536a',
+};
+const CONNECTOR_NEUTRAL = '#C8C4B8';
+
+// Mindmap geometry
+const RADIUS_X = 200;
+const SPACING_Y = 110;
+
+type PhaseSide = 'left' | 'right';
+
+interface Connector {
+  id: string;
+  d: string;
+  color: string;
+  width: number;
+}
+
+function taskTitleOf(task: any): string {
+  return (task?.title || task?.name || 'Untitled task') as string;
+}
+
+function statusKey(status?: string): keyof typeof STATUS_COLORS {
   const s = (status || '').toLowerCase().trim();
-  return STATUS_META[s] || { dot: '#8B8A92', label: status || 'To do' };
+  if (s === 'done' || s === 'completed') return 'done';
+  if (s === 'in progress' || s === 'progress') return 'progress';
+  if (s === 'in review' || s === 'review') return 'review';
+  if (s === 'skipped') return 'skipped';
+  return 'todo';
 }
 
-const PHASE_COLORS = ['#6C5CE0', '#1E71C8', '#C13584', '#0E8A62', '#B8860B', '#C24A24'];
-
-function categoryTag(name: string): { bg: string; color: string } {
-  const n = (name || '').toLowerCase();
-  if (n.includes('luma')) return { bg: '#FCE4EE', color: '#C13584' };
-  if (n.includes('host')) return { bg: '#FFF3E0', color: '#E65100' };
-  if (n.includes('event')) return { bg: '#E3F0FE', color: '#1E71C8' };
-  if (/\bwa\b/.test(n) || n.includes('whatsapp')) return { bg: '#E8F5E9', color: '#2E7D32' };
-  return { bg: '#EDEDF1', color: '#65646E' };
+function statusColor(status?: string): string {
+  return STATUS_COLORS[statusKey(status)];
 }
 
-/** Downward cubic-bezier path between two points. */
-function vbezier(a: { x: number; y: number }, b: { x: number; y: number }): string {
-  const dy = Math.max(18, (b.y - a.y) / 2);
-  return `M ${a.x} ${a.y} C ${a.x} ${a.y + dy}, ${b.x} ${b.y - dy}, ${b.x} ${b.y}`;
+function statusLabel(status?: string): string {
+  switch (statusKey(status)) {
+    case 'done':
+      return 'Done';
+    case 'progress':
+      return 'In progress';
+    case 'review':
+      return 'In Review';
+    case 'skipped':
+      return 'Skipped';
+    default:
+      return 'To do';
+  }
+}
+
+function phaseColorFor(name: string, index: number): string {
+  return PHASE_COLOR_BY_NAME[(name || '').toLowerCase().trim()] || PHASE_COLORS[index % PHASE_COLORS.length];
 }
 
 export default function EventRoadmapTab({
+  eventName,
   stages,
   initiativeTasks,
   selectedEvent,
@@ -86,19 +116,65 @@ export default function EventRoadmapTab({
   governanceLocked,
 }: EventRoadmapTabProps) {
   const { displayMemberName } = useAvengersMode();
-  const [selectedPhaseId, setSelectedPhaseId] = useState<string | number | null>(null);
-  const [openStatusTaskId, setOpenStatusTaskId] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<'single' | 'all'>('single');
+
+  const [selectedStageId, setSelectedStageId] = useState<string | null>(null);
+  const [viewAll, setViewAll] = useState(false);
+  const [openStatusMenu, setOpenStatusMenu] = useState<string | null>(null);
+  const [mm, setMm] = useState({ w: 0, h: 0 });
+  const [connectors, setConnectors] = useState<Connector[]>([]);
+
+  const mindmapRef = useRef<HTMLDivElement>(null);
+  const centerRef = useRef<HTMLDivElement>(null);
+  const nodeRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
   const roadmapStages = useMemo(() => getRoadmapStages(stages), [stages]);
 
-  const innerRef = useRef<HTMLDivElement>(null);
-  const phaseRowRef = useRef<HTMLDivElement>(null);
-  const taskAreaRef = useRef<HTMLDivElement>(null);
-  const phaseRefs = useRef<Record<string, HTMLElement | null>>({});
-  const lastSerialized = useRef('');
-  const [paths, setPaths] = useState<{ key: string; d: string; selected: boolean }[]>([]);
+  // ---- Per-phase data (original stage order) ----
+  const phases = useMemo(() => {
+    const sideCount: Record<PhaseSide, number> = { left: 0, right: 0 };
+    return roadmapStages.map((stage: any, i: number) => {
+      const name = String(stage.name || 'Unnamed');
+      const color = phaseColorFor(name, i);
+      const side: PhaseSide = i % 2 === 0 ? 'left' : 'right';
+      const sideIndex = sideCount[side]++;
+      const tasks = (initiativeTasks || []).filter(
+        (t: any) => String(t.stageId) === String(stage.id)
+      );
+      const done = tasks.filter((t: any) => isMarketingTaskFinished(t.status)).length;
+      const total = tasks.length;
+      return {
+        id: String(stage.id),
+        name,
+        color,
+        side,
+        sideIndex,
+        done,
+        total,
+        pct: total > 0 ? Math.round((done / total) * 100) : 0,
+      };
+    });
+  }, [roadmapStages, initiativeTasks]);
 
+  const overall = useMemo(
+    () => phases.reduce((a, p) => ({ done: a.done + p.done, total: a.total + p.total }), { done: 0, total: 0 }),
+    [phases]
+  );
+  const overallPct = overall.total > 0 ? Math.round((overall.done / overall.total) * 100) : 0;
+
+  // ---- Node positions (cx at 42%, cy at 50%, ±spacing per side) ----
+  const positioned = useMemo(() => {
+    const cx = mm.w * 0.42;
+    const cy = mm.h * 0.5;
+    return phases.map((p) => ({
+      ...p,
+      x: cx + (p.side === 'left' ? -RADIUS_X : RADIUS_X),
+      y: cy + (p.sideIndex - 1) * SPACING_Y,
+    }));
+  }, [phases, mm]);
+
+  const centerPos = useMemo(() => ({ x: mm.w * 0.42, y: mm.h * 0.5 }), [mm]);
+
+  // ---- Assignee / category-owner resolution ----
   const resolveAssignee = useCallback(
     (token?: string) => {
       const t = (token || '').trim();
@@ -110,371 +186,374 @@ export default function EventRoadmapTab({
       return {
         name,
         initial: (name.trim()[0] || '?').toUpperCase(),
-        av: member?.av as string | undefined,
-        avBg: member?.avBg as string | undefined,
+        av: member?.av,
+        avBg: member?.avBg,
       };
     },
     [teamMembers, displayMemberName]
   );
 
-  const stageStats = useCallback(
-    (stageId: string | number) => {
-      const tasks = (initiativeTasks || []).filter(
+  const buildGroups = useCallback(
+    (stageId: string) => {
+      const rawStage = stages.find((s: any) => String(s.id) === String(stageId));
+      const categories = categoriesForStep(rawStage);
+      const stageTasks = (initiativeTasks || []).filter(
         (t: any) => String(t.stageId) === String(stageId)
       );
-      const total = tasks.length;
-      const done = tasks.filter((t: any) => isMarketingTaskFinished(t.status)).length;
-      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
-      return { total, done, pct };
+      return groupTasksByCategoryId(stageTasks, categories).map((g) => ({
+        ...g,
+        ownerToken:
+          resolveCategoryOwner(g.categoryId, categories, selectedEvent as MarketingParent) ||
+          g.owner ||
+          '',
+      }));
     },
-    [initiativeTasks]
+    [stages, initiativeTasks, selectedEvent]
   );
 
-  const overall = useMemo(() => {
-    let done = 0;
-    let total = 0;
-    for (const st of roadmapStages) {
-      const s = stageStats(st.id);
-      done += s.done;
-      total += s.total;
-    }
-    return { done, total };
-  }, [roadmapStages, stageStats]);
+  // ---- Measure the mindmap area (recomputes when the panel splits it) ----
+  useLayoutEffect(() => {
+    const el = mindmapRef.current;
+    if (!el) return;
+    const measure = () => {
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      setMm((s) => (s.w === w && s.h === h ? s : { w, h }));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
-  // ---- SVG connector: selected phase card drops a curve DOWN to the task area ----
-  const computeConnectors = useCallback(() => {
-    const inner = innerRef.current;
-    if (!inner) return;
-    if (viewMode !== 'single' || selectedPhaseId == null) {
-      if (lastSerialized.current !== '[]') {
-        lastSerialized.current = '[]';
-        setPaths([]);
-      }
-      return;
+  // ---- Draw connectors from measured DOM rects (runs after every render + resize) ----
+  const drawConnectors = useCallback(() => {
+    const host = mindmapRef.current;
+    const center = centerRef.current;
+    if (!host || !center) return;
+    const hostRect = host.getBoundingClientRect();
+    const cRect = center.getBoundingClientRect();
+    const next: Connector[] = [];
+    for (const p of positioned) {
+      const node = nodeRefs.current.get(p.id);
+      if (!node) continue;
+      const nRect = node.getBoundingClientRect();
+      const isLeft = p.side === 'left';
+      const x1 = isLeft
+        ? cRect.left - hostRect.left - 20
+        : cRect.right - hostRect.left + 20;
+      const y1 = cRect.top - hostRect.top + cRect.height / 2;
+      const x2 = isLeft ? nRect.right - hostRect.left : nRect.left - hostRect.left;
+      const y2 = nRect.top - hostRect.top + nRect.height / 2;
+      const mx = (x1 + x2) / 2;
+      const selected = selectedStageId === p.id;
+      next.push({
+        id: p.id,
+        d: `M ${x1},${y1} C ${mx},${y1} ${mx},${y2} ${x2},${y2}`,
+        color: selected ? p.color : CONNECTOR_NEUTRAL,
+        width: selected ? 2.5 : 1.8,
+      });
     }
-    const node = phaseRefs.current[String(selectedPhaseId)];
-    const taskEl = taskAreaRef.current;
-    if (!node || !taskEl) return;
-    const ir = inner.getBoundingClientRect();
-    const nr = node.getBoundingClientRect();
-    const tr = taskEl.getBoundingClientRect();
-    const ax = nr.left + nr.width / 2 - ir.left;
-    const ay = nr.bottom - ir.top;
-    const by = tr.top - ir.top;
-    const next = [{ key: 'sel', d: vbezier({ x: ax, y: ay }, { x: ax, y: by }), selected: true }];
-    const serialized = JSON.stringify(next);
-    if (serialized === lastSerialized.current) return;
-    lastSerialized.current = serialized;
-    setPaths(next);
-  }, [viewMode, selectedPhaseId]);
+    setConnectors((prev) =>
+      JSON.stringify(prev) === JSON.stringify(next) ? prev : next
+    );
+  }, [positioned, selectedStageId]);
+
+  // Keep the latest draw fn for resize listeners.
+  const drawRef = useRef(drawConnectors);
+  drawRef.current = drawConnectors;
 
   useLayoutEffect(() => {
-    computeConnectors();
-    // A second pass after layout/fonts settle keeps the curve aligned.
-    const raf = requestAnimationFrame(computeConnectors);
-    const t = window.setTimeout(computeConnectors, 120);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.clearTimeout(t);
-    };
-  }, [computeConnectors, initiativeTasks]);
+    drawConnectors();
+  });
 
   useEffect(() => {
-    const onChange = () => computeConnectors();
-    window.addEventListener('resize', onChange);
-    window.addEventListener('scroll', onChange, true);
+    const el = mindmapRef.current;
+    const cb = () => drawRef.current();
+    const ro = el ? new ResizeObserver(cb) : null;
+    if (el && ro) ro.observe(el);
+    window.addEventListener('resize', cb);
     return () => {
-      window.removeEventListener('resize', onChange);
-      window.removeEventListener('scroll', onChange, true);
+      if (ro) ro.disconnect();
+      window.removeEventListener('resize', cb);
     };
-  }, [computeConnectors]);
+  }, []);
 
-  // ---- Status dropdown close-on-outside ------------------------------------
+  // ---- Close status menu on outside click ----
   useEffect(() => {
-    if (!openStatusTaskId) return;
+    if (!openStatusMenu) return;
     const onDown = (e: MouseEvent) => {
       const el = e.target as HTMLElement;
-      if (!el.closest(`[data-status-menu]`)) setOpenStatusTaskId(null);
+      if (!el.closest('[data-status-menu]')) setOpenStatusMenu(null);
     };
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
-  }, [openStatusTaskId]);
+  }, [openStatusMenu]);
 
-  const handleSelectPhase = (id: string | number) => {
-    // From "all" mode a click always selects; in single mode it toggles.
-    const next = viewMode === 'all' ? id : String(selectedPhaseId) === String(id) ? null : id;
-    setViewMode('single');
-    setSelectedPhaseId(next);
-    if (next != null) onSelectStage(next);
+  const selectPhase = (id: string) => {
+    setSelectedStageId((prev) => (prev === id ? null : id));
+    onSelectStage(id);
   };
 
-  const selectedStage = useMemo(
-    () => roadmapStages.find((s: any) => String(s.id) === String(selectedPhaseId)) || null,
-    [roadmapStages, selectedPhaseId]
-  );
-
-  // Group + sort a stage's tasks — reused for single-phase and all-tasks views.
-  const buildGroups = useCallback(
-    (stage: any) => {
-      const stageTasks = (initiativeTasks || []).filter(
-        (t: any) => String(t.stageId) === String(stage.id)
-      );
-      const rawStage = stages.find((s: any) => String(s.id) === String(stage.id));
-      const categories = categoriesForStep(rawStage);
-      return groupTasksByCategoryId(stageTasks, categories).map((group: any) => {
-        const ownerToken =
-          resolveCategoryOwner(group.categoryId, categories, selectedEvent as MarketingParent) ||
-          group.owner ||
-          '';
-        const sortedTasks = [...group.tasks].sort(
-          (a: any, b: any) =>
-            Number(isMarketingTaskFinished(a.status)) - Number(isMarketingTaskFinished(b.status))
-        );
-        return { ...group, tasks: sortedTasks, ownerToken };
-      });
-    },
-    [initiativeTasks, stages, selectedEvent]
-  );
-
-  const selectedGroups = useMemo(
-    () => (selectedStage ? buildGroups(selectedStage) : []),
-    [selectedStage, buildGroups]
-  );
-
-  const selectedStats = selectedStage ? stageStats(selectedStage.id) : { total: 0, done: 0, pct: 0 };
-
   const updateStatus = (taskId: string, status: string) => {
-    setOpenStatusTaskId(null);
+    setOpenStatusMenu(null);
     if (governanceLocked) return;
     onUpdateTask(taskId, { status });
   };
 
-  const renderTaskGroup = (group: any, keyId: string) => {
-    const owner = resolveAssignee(group.ownerToken);
+  const setNodeRef = (id: string) => (el: HTMLDivElement | null) => {
+    if (el) nodeRefs.current.set(id, el);
+    else nodeRefs.current.delete(id);
+  };
+
+  const selectedPhase = phases.find((p) => p.id === selectedStageId) || null;
+
+  // ---- Reusable task card (State 2 + State 3) ----
+  const renderTaskCard = (task: any) => {
+    const done = isMarketingTaskFinished(task.status);
+    const assignee = resolveAssignee(
+      task.owner || (Array.isArray(task.assignees) ? task.assignees[0] : '')
+    );
+    const menuOpen = openStatusMenu === task.id;
+    const sc = statusColor(task.status);
     return (
-      <section key={keyId} className={styles.taskGroup}>
-        <header className={styles.taskGroupHeader}>
-          <span className={styles.taskGroupLabel}>{group.name}</span>
-          {owner ? (
-            <span className={styles.ownerChip}>
-              <span
-                className={styles.ownerAvatar}
-                style={{
-                  background: owner.avBg || 'var(--roadmap-purple-light)',
-                  color: owner.av || 'var(--roadmap-purple)',
-                }}
-              >
-                {owner.initial}
-              </span>
-              <span className={styles.ownerName}>{owner.name}</span>
-            </span>
+      <div key={task.id} className={`${styles.taskCard} ${done ? styles.taskCardDone : ''}`}>
+        <span className={styles.statusDot} style={{ background: sc }} />
+        <button
+          type="button"
+          className={`${styles.taskTitle} ${done ? styles.taskTitleDone : ''}`}
+          onClick={() => onOpenTask(task.id)}
+          title={taskTitleOf(task)}
+        >
+          {taskTitleOf(task)}
+        </button>
+        <span
+          className={styles.assigneeAvatar}
+          style={{
+            background: assignee?.avBg || 'var(--roadmap-purple-light)',
+            color: assignee?.av || 'var(--roadmap-purple)',
+          }}
+          title={assignee?.name || 'Unassigned'}
+        >
+          {assignee?.initial || '?'}
+        </span>
+        <div className={styles.statusWrap} data-status-menu>
+          <button
+            type="button"
+            className={styles.statusPill}
+            onClick={() => setOpenStatusMenu(menuOpen ? null : task.id)}
+          >
+            <span className={styles.statusPillDot} style={{ background: sc }} />
+            {statusLabel(task.status)}
+            <span className={styles.statusPillCaret}>▾</span>
+          </button>
+          {menuOpen ? (
+            <div className={styles.statusMenu} role="listbox">
+              {STATUS_OPTIONS.map((opt) => (
+                <button
+                  key={opt}
+                  type="button"
+                  className={styles.statusOption}
+                  onClick={() => updateStatus(task.id, opt)}
+                >
+                  <span className={styles.statusOptionDot} style={{ background: statusColor(opt) }} />
+                  {opt}
+                </button>
+              ))}
+            </div>
           ) : null}
-        </header>
-
-        <div className={styles.taskRows}>
-          {group.tasks.map((task: any) => {
-            const done = isMarketingTaskFinished(task.status);
-            const tag = categoryTag(group.name);
-            const assignee = resolveAssignee(
-              task.owner || (Array.isArray(task.assignees) ? task.assignees[0] : '')
-            );
-            const meta = statusMeta(task.status);
-            const menuOpen = openStatusTaskId === task.id;
-            return (
-              <div
-                key={task.id}
-                className={`${styles.taskCard} ${done ? styles.taskCardDone : ''}`}
-              >
-                <span
-                  className={styles.categoryTag}
-                  style={{ background: tag.bg, color: tag.color }}
-                >
-                  {group.name}
-                </span>
-
-                <button
-                  type="button"
-                  className={`${styles.taskTitle} ${done ? styles.taskTitleDone : ''}`}
-                  onClick={() => onOpenTask(task.id)}
-                  title={task.title || task.name || 'Untitled task'}
-                >
-                  {task.title || task.name || 'Untitled task'}
-                </button>
-
-                <button
-                  type="button"
-                  className={styles.assigneeAvatar}
-                  style={{
-                    background: assignee?.avBg || 'var(--roadmap-purple-light)',
-                    color: assignee?.av || 'var(--roadmap-purple)',
-                  }}
-                  onClick={() => onOpenTask(task.id)}
-                  title={assignee?.name || 'Unassigned'}
-                >
-                  {assignee?.initial || '?'}
-                </button>
-
-                <div className={styles.statusWrap} data-status-menu>
-                  <button
-                    type="button"
-                    className={styles.statusBtn}
-                    onClick={() => setOpenStatusTaskId(menuOpen ? null : task.id)}
-                  >
-                    <span className={styles.statusDot} style={{ background: meta.dot }} />
-                    <span className={styles.statusLabel}>{meta.label}</span>
-                    <span className={styles.statusCaret}>▾</span>
-                  </button>
-                  {menuOpen ? (
-                    <div className={styles.statusMenu} role="listbox">
-                      {STATUS_OPTIONS.map((opt) => {
-                        const om = statusMeta(opt);
-                        return (
-                          <button
-                            key={opt}
-                            type="button"
-                            className={styles.statusOption}
-                            onClick={() => updateStatus(task.id, opt)}
-                          >
-                            <span className={styles.statusDot} style={{ background: om.dot }} />
-                            {opt}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-            );
-          })}
         </div>
-      </section>
+      </div>
     );
   };
 
-  const renderPhaseNode = (stage: any, idx: number) => {
-    const stats = stageStats(stage.id);
-    const color = PHASE_COLORS[idx % PHASE_COLORS.length];
-    const isSelected =
-      viewMode === 'single' && String(selectedPhaseId) === String(stage.id);
-    return (
-      <button
-        key={stage.id}
-        type="button"
-        ref={(el) => {
-          phaseRefs.current[String(stage.id)] = el;
-        }}
-        className={`${styles.phaseNode} ${isSelected ? styles.phaseNodeSelected : ''}`}
-        onClick={() => handleSelectPhase(stage.id)}
-      >
-        <span className={styles.phaseNodeIcon} style={{ background: `${color}26`, color }}>
-          {stage.icon as React.ReactNode}
-        </span>
-        <span className={styles.phaseNodeTitle}>{stage.name}</span>
-        <span className={styles.phaseNodeMeta}>
-          {stats.done}/{stats.total} · {stats.pct}%
-        </span>
-        <span className={styles.phaseNodeTrack}>
-          <span
-            className={styles.phaseNodeFill}
-            style={{ width: `${stats.pct}%`, background: color }}
-          />
-        </span>
-      </button>
-    );
+  const renderGroups = (stageId: string) => {
+    const groups = buildGroups(stageId);
+    if (groups.length === 0) {
+      return (
+        <div className={styles.emptyState}>
+          <p className={styles.emptyText}>No tasks in this phase yet</p>
+          <button
+            type="button"
+            className={styles.addBtn}
+            onClick={() => onAddTask()}
+            disabled={governanceLocked}
+          >
+            + Add task
+          </button>
+        </div>
+      );
+    }
+    return groups.map((group) => {
+      const owner = resolveAssignee(group.ownerToken);
+      return (
+        <div key={group.categoryId} className={styles.group}>
+          <div className={styles.groupLabelRow}>
+            <span className={styles.groupLabel}>{group.name}</span>
+            {owner ? (
+              <span className={styles.ownerChip}>
+                <span
+                  className={styles.ownerChipAvatar}
+                  style={{
+                    background: owner.avBg || 'var(--roadmap-purple-light)',
+                    color: owner.av || 'var(--roadmap-purple)',
+                  }}
+                >
+                  {owner.initial}
+                </span>
+                <span className={styles.ownerChipName}>{owner.name}</span>
+              </span>
+            ) : null}
+          </div>
+          {group.tasks.map((task: any) => renderTaskCard(task))}
+        </div>
+      );
+    });
   };
 
   return (
     <div className={styles.roadmap}>
-      <div className={styles.canvas}>
-        <div className={styles.canvasInner} ref={innerRef}>
-          <svg className={styles.connectors} aria-hidden>
-            {paths.map((p) => (
-              <path
-                key={p.key}
-                d={p.d}
-                className={p.selected ? styles.connectorSelected : styles.connector}
-                fill="none"
-              />
-            ))}
-          </svg>
+      {/* ---- Toolbar ---- */}
+      <div className={styles.toolbar}>
+        <span className={styles.toolbarProgress}>
+          {overall.done} of {overall.total} tasks complete
+        </span>
+        <button
+          type="button"
+          className={`${styles.viewAllBtn} ${viewAll ? styles.viewAllBtnActive : ''}`}
+          onClick={() => setViewAll((v) => !v)}
+        >
+          View all tasks
+        </button>
+      </div>
 
-          {/* ROW 1 — horizontal phase row + View all toggle */}
-          <div className={styles.topBar}>
-            <button
-              type="button"
-              className={`${styles.viewAllBtn} ${viewMode === 'all' ? styles.viewAllBtnActive : ''}`}
-              onClick={() => setViewMode((m) => (m === 'all' ? 'single' : 'all'))}
+      <div className={styles.canvasWrap}>
+        <div className={`${styles.canvas} ${selectedStageId ? styles.canvasSplit : ''}`}>
+          {/* ---- Mindmap ---- */}
+          <div className={styles.mindmap} ref={mindmapRef}>
+            {mm.w > 0 && mm.h > 0 ? (
+              <>
+            <svg className={styles.connectors} aria-hidden>
+              {connectors.map((c) => (
+                <path
+                  key={c.id}
+                  d={c.d}
+                  fill="none"
+                  stroke={c.color}
+                  strokeWidth={c.width}
+                  strokeLinecap="round"
+                />
+              ))}
+            </svg>
+
+            {/* Center label */}
+            <div
+              className={styles.centerLabel}
+              ref={centerRef}
+              style={{ left: centerPos.x, top: centerPos.y }}
             >
-              {viewMode === 'all' ? '← Single phase' : 'View all tasks'}
-            </button>
-          </div>
+              <span className={styles.centerName} title={eventName}>
+                {eventName || 'Event'}
+              </span>
+              {selectedEvent?.date ? (
+                <span className={styles.centerDate}>{selectedEvent.date}</span>
+              ) : null}
+              <span className={styles.centerPill}>{overallPct}% done</span>
+            </div>
 
-          <div className={styles.phaseRow} ref={phaseRowRef} onScroll={() => computeConnectors()}>
-            {roadmapStages.map((stage: any, idx: number) => renderPhaseNode(stage, idx))}
-          </div>
-
-          {/* ROW 2 — task area (fills remaining height) */}
-          <div className={styles.taskArea} ref={taskAreaRef}>
-            {viewMode === 'all' ? (
-              <div className={styles.taskPanel}>
-                <div className={styles.taskPanelHeader}>
-                  <span className={styles.taskPanelTitle}>All tasks</span>
-                  <span className={styles.taskPanelCount}>
-                    {overall.done}/{overall.total} tasks complete
-                  </span>
-                </div>
-                {roadmapStages.map((stage: any) => {
-                  const groups = buildGroups(stage);
-                  const stats = stageStats(stage.id);
-                  return (
-                    <div key={stage.id} className={styles.phaseSection}>
-                      <header className={styles.phaseSectionHeader}>
-                        <span className={styles.phaseSectionTitle}>{stage.name}</span>
-                        <span className={styles.phaseSectionMeta}>
-                          {stats.done}/{stats.total} · {stats.pct}%
-                        </span>
-                      </header>
-                      {groups.length === 0 ? (
-                        <p className={styles.emptyInline}>No tasks in this phase.</p>
-                      ) : (
-                        groups.map((group: any) =>
-                          renderTaskGroup(group, `${stage.id}:${group.categoryId}`)
-                        )
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            ) : selectedStage ? (
-              <div className={styles.taskPanel}>
-                <div className={styles.taskPanelHeader}>
-                  <span className={styles.taskPanelTitle}>{selectedStage.name}</span>
-                  <span className={styles.taskPanelCount}>
-                    {selectedStats.done}/{selectedStats.total} tasks complete
-                  </span>
-                </div>
-
-                {selectedGroups.length === 0 ? (
-                  <div className={styles.emptyState}>
-                    <p className={styles.emptyStateText}>No tasks in this phase yet</p>
-                    <button
-                      type="button"
-                      className={styles.addTaskBtn}
-                      onClick={onAddTask}
-                      disabled={governanceLocked}
-                    >
-                      + Add Task
-                    </button>
+            {/* Phase nodes */}
+            {positioned.map((p) => {
+              const selected = selectedStageId === p.id;
+              return (
+                <div
+                  key={p.id}
+                  ref={setNodeRef(p.id)}
+                  className={`${styles.phaseNode} ${selected ? styles.phaseNodeSelected : ''}`}
+                  style={{
+                    left: p.x,
+                    top: p.y,
+                    borderColor: p.color,
+                    ['--roadmap-phase' as any]: p.color,
+                  }}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => selectPhase(p.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      selectPhase(p.id);
+                    }
+                  }}
+                >
+                  <div className={styles.phaseName}>{p.name}</div>
+                  <div className={styles.phaseMeta}>
+                    {p.total > 0 ? `${p.done}/${p.total} complete` : 'No tasks'}
                   </div>
-                ) : (
-                  selectedGroups.map((group: any) => renderTaskGroup(group, group.categoryId))
-                )}
+                  <div className={styles.phaseBar}>
+                    <div
+                      className={styles.phaseBarFill}
+                      style={{ width: `${p.pct}%`, background: p.color }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+              </>
+            ) : null}
+          </div>
+
+          {/* ---- Task panel (State 2) ---- */}
+          <div className={styles.panel}>
+            {selectedPhase ? (
+              <div className={styles.panelInner}>
+                <div className={styles.panelHeader}>
+                  <div className={styles.panelTitleWrap} style={{ borderLeftColor: selectedPhase.color }}>
+                    <span className={styles.panelTitle} style={{ color: selectedPhase.color }}>
+                      {selectedPhase.name}
+                    </span>
+                    <span className={styles.panelSub}>
+                      {selectedPhase.done}/{selectedPhase.total} tasks complete
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className={styles.panelClose}
+                    onClick={() => setSelectedStageId(null)}
+                    aria-label="Close panel"
+                  >
+                    ×
+                  </button>
+                </div>
+                {renderGroups(selectedPhase.id)}
               </div>
-            ) : (
-              <div className={styles.placeholder}>Select a phase above to see its tasks</div>
-            )}
+            ) : null}
           </div>
         </div>
+
+        {/* ---- View all overlay (State 3) ---- */}
+        {viewAll ? (
+          <div className={styles.allOverlay}>
+            <button type="button" className={styles.allBack} onClick={() => setViewAll(false)}>
+              ← Back to map
+            </button>
+            {phases.map((p) => (
+              <section key={p.id} className={styles.allSection}>
+                <header
+                  className={styles.allSectionHeader}
+                  style={{ background: `${p.color}1F` }}
+                >
+                  <span className={styles.allSectionName} style={{ color: p.color }}>
+                    {p.name}
+                  </span>
+                  <span className={styles.allSectionCount}>
+                    {p.done}/{p.total}
+                  </span>
+                </header>
+                <div className={styles.allSectionBody}>{renderGroups(p.id)}</div>
+              </section>
+            ))}
+          </div>
+        ) : null}
       </div>
     </div>
   );
