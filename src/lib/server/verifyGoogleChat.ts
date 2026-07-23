@@ -28,20 +28,25 @@ function extractBearerToken(authorizationHeader: string | null): string | null {
 
 /**
  * Verifies an incoming Google Chat webhook request per Google's recommended
- * check: https://developers.google.com/workspace/chat/authenticate-authorize-chat-app
+ * check: https://developers.google.com/workspace/chat/verify-requests-from-chat
  * — the bearer token is a JWT signed by `chat@system.gserviceaccount.com` using keys
- * published at its own JWKS endpoint (not Google's standard OIDC certs), with our
- * Chat app's project number as the audience. google-auth-library's verifyIdToken
- * only accepts Google's own OIDC issuers, so it rejects this token's issuer —
- * verifying manually against the Chat service account's JWKS is required instead.
+ * published at its own JWKS endpoint (not Google's standard OIDC certs).
+ * google-auth-library's verifyIdToken only accepts Google's own OIDC issuers, so it
+ * rejects this token's issuer — verifying manually against the Chat service
+ * account's JWKS is required instead.
+ *
+ * Our Chat app connection is configured with "HTTP endpoint URL" as the
+ * Authentication Audience, so the `aud` claim is the exact webhook URL rather
+ * than the Cloud project number — must match GOOGLE_CHAT_ENDPOINT_URL exactly,
+ * including any trailing slash, as configured in the Cloud Console.
  */
 export async function verifyGoogleChat(req: Request): Promise<boolean> {
   const token = extractBearerToken(req.headers.get('authorization'));
   if (!token) return false;
 
-  const audience = process.env.GOOGLE_CHAT_PROJECT_NUMBER;
+  const audience = process.env.GOOGLE_CHAT_ENDPOINT_URL;
   if (!audience) {
-    console.error('GOOGLE_CHAT_PROJECT_NUMBER is not configured');
+    console.error('GOOGLE_CHAT_ENDPOINT_URL is not configured');
     return false;
   }
 
@@ -54,13 +59,14 @@ export async function verifyGoogleChat(req: Request): Promise<boolean> {
         issuer: CHAT_SERVICE_ACCOUNT_EMAIL,
         audience,
       },
-      (err) => {
+      (err, decoded) => {
         if (err) {
           console.error('Google Chat token verification failed:', err);
           resolve(false);
           return;
         }
-        resolve(true);
+        const payload = decoded as jwt.JwtPayload | undefined;
+        resolve(payload?.email === CHAT_SERVICE_ACCOUNT_EMAIL);
       }
     );
   });
