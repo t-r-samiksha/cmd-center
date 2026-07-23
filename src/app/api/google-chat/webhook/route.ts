@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-// TODO: re-import { verifyGoogleChat } from '@/lib/server/verifyGoogleChat' when auth is re-enabled below
+import { verifyGoogleChat } from '@/lib/server/verifyGoogleChat';
 import { extractMentions, type ChatMention } from '@/lib/server/extractMentions';
 import { resolveGoogleChatUser, type ResolvedGoogleChatUser } from '@/lib/server/resolveUser';
 import { validateAssignees } from '@/lib/server/validateAssignees';
@@ -531,11 +531,10 @@ async function handleMessage(body: ChatEventBody): Promise<NextResponse> {
 // --- Route entrypoint -------------------------------------------------
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
-  // TODO: Re-enable auth verification after testing
-  // const isValid = await verifyGoogleChat(req);
-  // if (!isValid) {
-  //   return NextResponse.json({ text: 'Unauthorized' }, { status: 401 });
-  // }
+  const isValid = await verifyGoogleChat(req);
+  if (!isValid) {
+    return NextResponse.json({ text: 'Unauthorized' }, { status: 401 });
+  }
   console.log('[WEBHOOK] Request received:', new Date().toISOString());
 
   try {
